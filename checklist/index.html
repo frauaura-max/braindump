@@ -10,11 +10,11 @@
 <style>
   :root{
     --bg:#faf8f4; --card:#ffffff; --ink:#26231f; --muted:#7a746b; --line:#e7e2d9;
-    --accent:#a8552b; --ok:#2f7d4f; --okbg:#e4f3ea; --new:#fff8d6;
+    --accent:#a8552b; --ok:#2f7d4f; --okbg:#e4f3ea; --new:#fff8d6; --okcell:#cdeed9;
   }
   @media (prefers-color-scheme: dark){
     :root{ --bg:#1b1916; --card:#24211d; --ink:#f1ede6; --muted:#a39c90; --line:#37332d;
-      --accent:#e08a5a; --ok:#6fd09a; --okbg:#1f3a2b; --new:#3a3420; }
+      --accent:#e08a5a; --ok:#6fd09a; --okbg:#1f3a2b; --new:#3a3420; --okcell:#2b5a40; }
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Thai",system-ui,sans-serif;font-size:14px;line-height:1.45}
@@ -43,6 +43,14 @@
   th{position:sticky;top:0;background:var(--card);font-weight:600;font-size:12.5px;z-index:2}
   th.new{background:var(--new)}
   td.new{background:var(--new)}
+  td.new.ok{background:var(--okcell)}
+  #tbl td.new.ok{background:var(--okcell) !important}
+  details.flt{margin:6px 0 10px}
+  details.flt summary{cursor:pointer;font-weight:600}
+  .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:8px 0}
+  .fgrid label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+  .fgrid select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+  .fgrid select.on{border-color:var(--accent);background:var(--okbg)}
   tr:last-child td{border-bottom:0}
   td.n{color:var(--muted)}
   td.name{font-weight:500}
@@ -201,11 +209,11 @@
   </div>
   <div class="bar">
     <input type="search" id="q" placeholder="ค้นหาชื่อ / ชื่อเล่น">
-    <button class="chip on" data-f="all">ทั้งหมด</button>
-    <button class="chip" data-f="notin">ยังไม่เช็คอิน</button>
-    <button class="chip" data-f="nonick">ยังไม่มีชื่อเล่น</button>
-    <button class="chip" data-f="nofood">ยังไม่ยืนยันอาหาร</button>
   </div>
+  <details class="flt" id="flt"><summary id="fltSum">ตัวกรอง</summary>
+    <div class="fgrid" id="fltBody"></div>
+    <button class="btn" id="fltClr">ล้างตัวกรองทั้งหมด</button>
+  </details>
   <details class="cfg">
     <summary>ตั้งชื่อหัว ช่อง 7 (เลือกได้ว่าเป็นช่องพิมพ์หรือช่องติ๊ก)</summary>
     <div class="cfgrow hidden">
@@ -399,7 +407,7 @@ const cfgDefault = {c6name:"", c6type:"text", c7name:"", c7type:"text"};
 let db=null, listsCol=null, studentsCol=null, unsubStudents=null;
 let lists = {};            // id -> parsed list {name, headers, rows, c6name...}
 let curId = null, cur = null, state = [], cfg = {...cfgDefault};
-let filter="all", query="";
+let filter="all", query="", fvals={}, fvalsFor=null;
 
 const dataOf = d => (typeof d.data==="function" ? d.data() : d.data);
 function mk(tag, props, ...kids){ const e=document.createElement(tag); Object.assign(e, props||{}); kids.forEach(k=>e.append(k)); return e; }
@@ -507,6 +515,7 @@ function buildTable(){
     tbody.append(row);
   });
   paintImg();
+  buildFilterPanel();
   paintAll();
 }
 
@@ -541,6 +550,16 @@ function paintRow(i){
   const tr=$("#rows").children[i]; if(tr) paintTr(tr,i);
   const g=$("#gBody").children[i]; if(g) paintTr(g,i);
 }
+function paintOk(tr){
+  tr.querySelectorAll("td.new").forEach(td=>{
+    let ok=false;
+    td.querySelectorAll("[data-k]").forEach(el=>{
+      if(el.classList.contains("hidden")) return;
+      if(el.type==="checkbox"){ if(el.checked) ok=true; } else if(el.value) ok=true;
+    });
+    td.classList.toggle("ok",ok);
+  });
+}
 function paintTr(tr,i){
   const s=state[i];
   tr.classList.toggle("done",!!s.inn);
@@ -557,20 +576,65 @@ function paintTr(tr,i){
     c.querySelector(".ct").classList.toggle("hidden",isCheck);
     c.querySelector(".cc").classList.toggle("hidden",!isCheck);
   });
+  paintOk(tr);
+}
+const YN=[["","ทั้งหมด"],["y","มีแล้ว"],["n","ยังไม่มี"]];
+const FSEL=[
+  ["inn","เช็คอิน",[["","ทั้งหมด"],["y","เช็คอินแล้ว"],["n","ยังไม่เช็คอิน"]],s=>!!s.inn],
+  ["nick","ชื่อเล่น",YN,s=>!!(s.nick||"").trim()],
+  ["line","ชื่อไลน์",YN,s=>!!(s.line||"").trim()],
+  ["buddy","บัดดี้",YN,s=>!!(s.buddy||"").trim()],
+  ["food","อาหาร (ที่ยืนยัน)",[["","ทั้งหมด"],["ok","ยืนยัน"],["edit","แก้ไข"],["none","ยังไม่ตอบ"]],(s,v)=>v==="none"?!s.foodMode:s.foodMode===v],
+  ["thx","แก้ชื่อไทย",[["","ทั้งหมด"],["y","แก้"],["n","ไม่แก้"]],s=>!!s.thx],
+  ["eng","ชื่ออังกฤษ",YN,s=>!!((s.engT||"")+(s.engF||"")+(s.engL||"")).trim()],
+  ["job","งานที่รับผิดชอบ",[["","ทั้งหมด"],["y","มีงานแล้ว"],["n","ยังไม่มีงาน"]],s=>!!s.job],
+  ["c7","ช่อง 7",YN,s=>!!((s.c7t||"").trim()||s.c7b)]
+];
+function buildFilterPanel(){
+  if(!cur){ $("#fltBody").textContent=""; return; }
+  if(fvalsFor!==curId){ fvals={}; fvalsFor=curId; }
+  const body=$("#fltBody"); body.textContent="";
+  const add=(key,label,list)=>{
+    const l=mk("label",{textContent:label}), sel=opts(mk("select"),list); sel.dataset.fk=key; sel.value=fvals[key]||"";
+    sel.addEventListener("change",()=>{ fvals[key]=sel.value; applyFilter(); });
+    l.append(sel); body.append(l);
+  };
+  cur.headers.forEach((h,j)=>{
+    const t=h.trim();
+    if(!/^(สาขา|ชื่อสาขา|อาหาร|หลักสูตร)$/.test(t)) return;
+    const vals=[...new Set(cur.rows.map(r=>String(r[j]||"").trim()).filter(Boolean))].sort();
+    if(vals.length<2) return;
+    add("r"+j,(t==="อาหาร"?"อาหาร (ตามเอกสาร)":t),[["","ทั้งหมด"],...vals.map(v=>[v,v])]);
+  });
+  FSEL.forEach(([k,l,list])=>add(k,l,list));
+}
+$("#fltClr").addEventListener("click",()=>{ fvals={}; buildFilterPanel(); applyFilter(); });
+function passF(s,i){
+  for(const k of Object.keys(fvals)){
+    const v=fvals[k]; if(!v) continue;
+    if(k[0]==="r"&&/^r\d+$/.test(k)){ if(String(cur.rows[i][+k.slice(1)]||"").trim()!==v) return false; continue; }
+    const f=FSEL.find(x=>x[0]===k); if(!f) continue;
+    if(k==="food"){ if(!f[3](s,v)) return false; continue; }
+    const has=f[3](s,v);
+    if(v==="y"&&!has) return false;
+    if(v==="n"&&has) return false;
+    if(k==="inn"&&v==="n"&&s.inn) return false;
+  }
+  return true;
 }
 function applyFilter(){
   const q=query.trim().toLowerCase(); let shown=0;
   [...$("#rows").children].forEach((tr,i)=>{
     const s=state[i]; if(!s||!cur) return;
     const text=(cur.rows[i].join(" ")+" "+s.nick+" "+s.line+" "+s.engT+" "+s.engF+" "+s.engL).toLowerCase();
-    let ok=!q||text.includes(q);
-    if(filter==="notin") ok=ok&&!s.inn;
-    if(filter==="nonick") ok=ok&&!s.nick.trim();
-    if(filter==="nofood") ok=ok&&!s.foodMode;
+    const ok=(!q||text.includes(q))&&passF(s,i);
     tr.classList.toggle("hidden",!ok);
     if(ok) shown++;
   });
   $("#empty").classList.toggle("hidden",shown>0||!cur);
+  const act=Object.values(fvals).filter(Boolean).length;
+  $("#fltSum").textContent="ตัวกรอง"+(act?" ("+act+" รายการที่เลือก)":"")+(cur?" · แสดง "+shown+" จาก "+state.length+" คน":"");
+  document.querySelectorAll("#fltBody select").forEach(x=>x.classList.toggle("on",!!x.value));
 }
 let curTab="all"; try{ curTab=localStorage.getItem("checklist-tab")||"all"; }catch(e){}
 document.querySelectorAll("#tabs .tab").forEach(b=>b.addEventListener("click",()=>{
@@ -616,6 +680,7 @@ function refreshChoices(){
     const jl=[["","— เลือกงาน —"]];
     JOBS.forEach(([j,cap])=>{ const left=cap-(taken[j]||0)+(s.job===j?1:0); if(left>0||s.job===j) jl.push([j,j+(cap>1?" (เหลือ "+Math.max(left,0)+" จาก "+cap+")":"")]); });
     setOpts(tr.querySelector('[data-k="job"]'),jl,s.job||"");
+    paintOk(tr);
   });
 }
 function paintAll(){ paintCfg(); state.forEach((_,i)=>paintRow(i)); refreshChoices(); stats(); applyFilter(); }
@@ -658,10 +723,7 @@ $("#gBody").addEventListener("change",onCellChange);
   $("#"+n+"type").addEventListener("change",e=>{ cfg[n+"type"]=e.target.value; paintAll(); saveCfg(); });
 });
 $("#q").addEventListener("input",e=>{ query=e.target.value; applyFilter(); });
-document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{
-  document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===b));
-  filter=b.dataset.f; applyFilter();
-}));
+
 
 /* ---------- edit roster cells, zoom + attach picture ---------- */
 function saveRows(){
