@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เช็คลิสต์ผู้เข้าสอบ ครูสมาธิ ฐานดอย</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#faf8f4; --card:#ffffff; --ink:#26231f; --muted:#7a746b; --line:#e7e2d9;
+    --accent:#a8552b; --ok:#2f7d4f; --okbg:#e4f3ea; --new:#fff8d6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1b1916; --card:#24211d; --ink:#f1ede6; --muted:#a39c90; --line:#37332d;
+      --accent:#e08a5a; --ok:#6fd09a; --okbg:#1f3a2b; --new:#3a3420; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Thai",system-ui,sans-serif;font-size:14px;line-height:1.45}
+  header{padding:14px 16px 6px;margin:0 auto}
+  h1{font-size:17px;margin:0 0 2px;font-weight:600}
+  .sub{color:var(--muted);font-size:12.5px}
+  .top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .top select{flex:1;min-width:180px;max-width:420px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 4px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 14px;min-width:110px}
+  .stat b{display:block;font-size:20px;font-weight:600}
+  .stat span{color:var(--muted);font-size:12px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .bar input[type=search]{flex:1;min-width:150px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+  .chip,.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;cursor:pointer}
+  .chip.on,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  #status{font-size:12px;color:var(--muted);margin-top:6px}
+  details.cfg{margin-top:8px;font-size:13px}
+  details.cfg summary{cursor:pointer;color:var(--muted)}
+  .cfgrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .cfgrow input{width:170px}
+  .wrap{margin:8px auto 40px;padding:0 16px}
+  .scroller{overflow:auto;max-height:80vh;background:var(--card);border:1px solid var(--line);border-radius:14px}
+  table{border-collapse:separate;border-spacing:0;width:100%}
+  th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;white-space:nowrap}
+  th{position:sticky;top:0;background:var(--card);font-weight:600;font-size:12.5px;z-index:2}
+  th.new{background:var(--new)}
+  td.new{background:var(--new)}
+  tr:last-child td{border-bottom:0}
+  td.n{color:var(--muted)}
+  td.name{font-weight:500}
+  .sticky{position:sticky;left:0;z-index:1;background:var(--card)}
+  th.sticky{z-index:3}
+  tr.done td:not(.new), tr.done td.sticky{background:var(--okbg)}
+  input[type=text],select,textarea{padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;max-width:100%}
+  td input[type=text]{width:100%;min-width:120px;border-color:transparent;background:transparent}
+  td input[type=text]:focus{outline:none;border-color:var(--accent);background:var(--card)}
+  td select{min-width:96px}
+  td.food{min-width:210px}
+  td.food select + select{margin-left:6px}
+  td.eng{min-width:400px}
+  td.eng input[type=text]{min-width:0;border-color:var(--line);background:var(--card)}
+  td.eng input.eT{width:80px} td.eng input.eF{width:140px;margin-left:6px} td.eng input.eL{width:140px;margin-left:6px}
+  .cb{width:24px;height:24px;accent-color:var(--ok);cursor:pointer}
+  .time{margin-left:6px;color:var(--ok);font-size:11px}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;position:sticky;top:0;z-index:5;background:var(--bg)}
+  .tab{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+  .tab i{font-style:normal;font-size:12px;opacity:.7;margin-left:4px}
+  .tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tab.on i{opacity:.9}
+  #tbl[data-tab="name"] [data-t]:not([data-t="name"]){display:none !important}
+  #tbl[data-tab="in"] [data-t]:not([data-t="in"]){display:none !important}
+  #tbl[data-tab="buddy"] [data-t]:not([data-t="buddy"]){display:none !important}
+  #tbl[data-tab="food"] [data-t]:not([data-t="food"]){display:none !important}
+  #tbl[data-tab="eng"] [data-t]:not([data-t="eng"]){display:none !important}
+  #tbl[data-tab="more"] [data-t]:not([data-t="more"]){display:none !important}
+  #tbl[data-tab="thai"] [data-t]:not([data-t="thai"]){display:none !important}
+  #tbl[data-tab="job"] [data-t]:not([data-t="job"]){display:none !important}
+  .tlab{font-size:13px;margin:0 8px 0 4px;color:var(--muted)}
+  th.th7 input.hdr7{width:100%;min-width:150px;font-size:13px;font-weight:600;padding:6px 8px;border:1px dashed var(--accent);border-radius:8px;background:var(--card);color:var(--ink)}
+  th.th7 select.hdr7t{display:block;margin-top:4px;font-size:12px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  .hidden{display:none !important}
+  .strips .rost{display:none !important}
+  .strip.sm{display:none}
+  td.stripc,th.stripc{min-width:560px;width:620px;padding:3px 6px}
+  .strip{width:100%;aspect-ratio:var(--ar);background-repeat:no-repeat;background-color:#fff;border:1px solid var(--line);border-radius:4px}
+  #calOv{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;flex-direction:column;padding:10px}
+  #calOv .box{background:var(--card);border-radius:14px;padding:10px;display:flex;flex-direction:column;min-height:0;flex:1}
+  #calMsg{font-weight:600;margin:4px 0 8px}
+  #calScroll{overflow:auto;flex:1;min-height:0;border:1px solid var(--line);border-radius:10px}
+  #calWrap{position:relative;display:inline-block;line-height:0;cursor:crosshair}
+  #calImg{display:block;max-width:none}
+  .cl{position:absolute;background:#e0245e;pointer-events:none}
+  .cl.h{left:0;right:0;height:2px} .cl.v{top:0;bottom:0;width:2px}
+  .gtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .gscroll{overflow:auto;max-height:82vh;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+  .gflex{display:flex;align-items:flex-start;width:max-content}
+  .gimgcol{position:relative;flex:none;line-height:0}
+  .gimgcol.cal{cursor:crosshair;outline:3px solid var(--accent);outline-offset:-3px}
+  .gimgcol img{display:block;max-width:none}
+  .gline{position:absolute;left:0;right:0;height:0;border-top:2px solid #e0245e;pointer-events:none}
+  #gTbl{border-collapse:collapse;width:auto;min-width:0;background:var(--new)}
+  #gTbl th{vertical-align:top;font-size:12px;font-weight:600;padding:0 4px;text-align:left;background:var(--new);height:var(--gt)}
+  #gTbl th .gl{position:sticky;top:0;background:var(--new);padding:6px 0;line-height:1.2}
+  #gTbl td{padding:0 3px;height:var(--gh);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;background:var(--new)}
+  #gTbl tr.done td{background:var(--okbg)}
+  #gTbl input[type=text],#gTbl select{height:calc(var(--gh) - 6px);margin:0;padding:0 5px;font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;vertical-align:middle}
+  #gTbl input[type=text]{min-width:0;width:100%}
+  #gTbl .cb{width:calc(var(--gh) - 10px);height:calc(var(--gh) - 10px);max-width:24px;max-height:24px;vertical-align:middle}
+  #gTbl td.food select{width:86px;min-width:0} #gTbl td.food select + select{margin-left:4px}
+  #gTbl td.eng{min-width:0} #gTbl td.eng input.eT{width:64px} #gTbl td.eng input.eF,#gTbl td.eng input.eL{width:88px;margin-left:3px}
+  #gTbl td.eng input[type=text]{width:auto}
+  #gTbl .time{display:none}
+  details.imgp{margin:8px 0 0;font-size:13px}
+  details.imgp summary{cursor:pointer;font-weight:500}
+  .imgwrap{margin-top:8px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:zoom-in}
+  .imgwrap img{width:100%;display:block}
+  .imgwrap.big{max-height:85vh;cursor:zoom-out}
+  .imgwrap.big img{width:170%}
+  td.ed{cursor:text}
+  td.ed:hover{outline:1px dashed var(--accent);outline-offset:-2px}
+  td input.edit{width:100%;min-width:140px;border:1px solid var(--accent);background:var(--card)}
+  .empty{padding:24px;text-align:center;color:var(--muted)}
+  .tag{font-weight:400;color:var(--muted);font-size:11px}
+
+  /* overlay for loading a roster */
+  #ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow:auto;z-index:50}
+  #ov .box{background:var(--card);border-radius:16px;padding:18px;max-width:620px;width:100%;border:1px solid var(--line)}
+  #ov h2{margin:0 0 10px;font-size:16px}
+  #ov label{display:block;font-weight:500;margin:12px 0 4px}
+  #ov input[type=text],#ov textarea{width:100%}
+  #ov textarea{min-height:140px;font-family:inherit}
+  #ov .hint{color:var(--muted);font-size:12px;margin-top:4px}
+  #ov .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+  #pv{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:13px}
+  #pv.err{color:#b3261e}
+
+  /* phone: one card per person */
+  @media (max-width: 720px){
+    td.stripc{min-width:0;width:100%;overflow-x:auto;display:block !important}
+    #tbl td.stripc .strip.sd{display:none}
+    #tbl td.stripc .strip.sm{display:block;width:100%}
+    #tbl td.stripc .strip.sd:only-child{display:block;width:600px}
+    #tbl td.stripc::before{display:none}
+    header{padding:12px 12px 4px}
+    .wrap{padding:0 12px}
+    .scroller{overflow:visible;max-height:none;border:0;background:none}
+    #tbl,#tbl tbody{display:block;min-width:0 !important}
+    #tbl thead{display:none}
+    #tbl tbody tr{display:block;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px 12px}
+    #tbl tbody tr.done{background:var(--okbg)}
+    #tbl tbody tr:last-child td{border-bottom:0}
+    #tbl td,#tbl tr.done td:not(.new),#tbl tr.done td.sticky{display:flex;align-items:center;gap:10px;border:0;padding:4px 0;white-space:normal;background:transparent !important}
+    #tbl td::before{content:attr(data-label);color:var(--muted);font-size:12px;flex:0 0 34%}
+    #tbl td.new{border-top:0}
+    #tbl td.new.first{border-top:1px dashed var(--line);margin-top:6px;padding-top:10px}
+    #tbl td.name{font-size:16px;font-weight:600}
+    #tbl td.sticky{position:static}
+    #tbl td input[type=text]{border-color:var(--line);background:var(--card);min-width:0;flex:1}
+    #tbl td.food,td.eng{min-width:0;flex-wrap:wrap}
+    #tbl td.eng{min-width:0}
+    #tbl td.eng input[type=text]{flex:1;min-width:70px}
+    #tbl td.eng input.eT,td.eng input.eF,td.eng input.eL{width:auto;margin-left:0}
+    #tbl td select{flex:1;min-width:0}
+    #tbl td.food select + select{margin-left:0}
+    #tbl td.n{font-size:12px}
+    #tbl .cb{width:28px;height:28px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <select id="listSel" aria-label="เลือกชุดรายชื่อ"></select>
+    <button class="btn primary" id="newBtn">+ โหลดรายชื่อชุดใหม่</button>
+    <button class="btn" id="expBtn">ดาวน์โหลด CSV</button>
+    <button class="btn" id="ghBtn">☁ สำรองข้อมูล</button>
+    <button class="btn" id="clrBtn">ล้างข้อมูลที่กรอก</button>
+    <button class="btn" id="delBtn">ลบทั้งชุด</button>
+    <span id="viewBtns" class="hidden"><button class="chip on" id="vList">มุมมองรายการ</button> <button class="chip" id="vImg">มุมมองรูป (ต่อจากรูปเดิม)</button></span>
+  </div>
+  <h1 id="title">เช็คลิสต์ผู้เข้าสอบ</h1>
+  <div class="sub">ช่องสีเหลืองคือช่องที่กรอก/ติ๊กได้ ระบบบันทึกให้อัตโนมัติ · แตะที่ชื่อหรือข้อมูลเดิมเพื่อแก้ไขได้</div>
+  <details class="imgp hidden" id="imgPanel" open><summary id="imgSum">รูปต้นฉบับ (ไว้เทียบชื่อ)</summary>
+    <div id="imgBoxP"><div class="imgwrap" id="imgWrap"><img id="origImg" alt="รูปรายชื่อต้นฉบับ"></div></div>
+    <div id="stripBar" class="hidden" style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="stripAuto">ใส่รูปเข้าแถวตาราง (อัตโนมัติ)</button><button class="btn" id="stripBtn">จัดแนวเอง</button><button class="btn hidden" id="stripOff">กลับเป็นตัวอักษร</button><span class="sub" id="stripSt"></span></div>
+    <div id="imgAttach" class="hidden" style="margin-top:6px"><input type="file" id="attachImg" accept="image/*"> <span class="sub">แนบรูปต้นฉบับให้ชุดนี้</span></div>
+  </details>
+  <div class="stats">
+    <div class="stat"><b id="sIn">0 / 0</b><span>เช็คอินแล้ว</span></div>
+    <div class="stat"><b id="sNick">0 / 0</b><span>ส่งชื่อเล่นแล้ว</span></div>
+    <div class="stat"><b id="sFood">0 / 0</b><span>ตอบเรื่องอาหารแล้ว</span></div>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-tab="all">ทั้งหมด</button>
+    <button class="tab" data-tab="name">ชื่อเล่น / ไลน์ <i></i></button>
+    <button class="tab" data-tab="in">เช็คอิน <i></i></button>
+    <button class="tab" data-tab="buddy">บัดดี้ <i></i></button>
+    <button class="tab" data-tab="food">อาหาร <i></i></button>
+    <button class="tab" data-tab="thai">แก้ชื่อไทย <i></i></button>
+    <button class="tab" data-tab="eng">ชื่ออังกฤษ <i></i></button>
+    <button class="tab" data-tab="job">งาน <i></i></button>
+    <button class="tab" data-tab="more">อื่นๆ <i></i></button>
+  </div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="ค้นหาชื่อ / ชื่อเล่น">
+    <button class="chip on" data-f="all">ทั้งหมด</button>
+    <button class="chip" data-f="notin">ยังไม่เช็คอิน</button>
+    <button class="chip" data-f="nonick">ยังไม่มีชื่อเล่น</button>
+    <button class="chip" data-f="nofood">ยังไม่ยืนยันอาหาร</button>
+  </div>
+  <details class="cfg">
+    <summary>ตั้งชื่อหัว ช่อง 7 (เลือกได้ว่าเป็นช่องพิมพ์หรือช่องติ๊ก)</summary>
+    <div class="cfgrow hidden">
+      <b>6.</b><input type="text" id="c6name" placeholder="ชื่อหัวช่อง 6">
+      <select id="c6type"><option value="text">ช่องว่าง (พิมพ์)</option><option value="check">ช่องติ๊ก</option></select>
+    </div>
+    <div class="cfgrow">
+      <b>7.</b><input type="text" id="c7name" placeholder="ชื่อหัวช่อง 7">
+      <select id="c7type"><option value="text">ช่องว่าง (พิมพ์)</option><option value="check">ช่องติ๊ก</option></select>
+    </div>
+  </details>
+  <div id="status"></div>
+  <div id="ghSt" class="sub"></div>
+</header>
+<div class="wrap" id="listWrap">
+  <div class="scroller">
+    <table id="tbl"><thead id="thead"></thead><tbody id="rows"></tbody></table>
+    <div class="empty hidden" id="empty">ไม่พบรายชื่อที่ตรงกับตัวกรอง</div>
+  </div>
+</div>
+
+<div class="wrap hidden" id="gView">
+  <div class="gtools">
+    <button class="btn" id="gCal">จัดแนวตารางกับรูป</button>
+    <span class="sub" id="gMsg"></span>
+    <label class="sub">ขยาย <input type="range" id="gZoom" min="60" max="260" value="100"></label>
+  </div>
+  <div class="gscroll"><div class="gflex">
+    <div class="gimgcol" id="gImgCol"><img id="gImg" alt="รูปต้นฉบับ"><div id="gLines"></div></div>
+    <table id="gTbl"><thead id="gHead"></thead><tbody id="gBody"></tbody></table>
+  </div></div>
+</div>
+
+<div id="calOv" class="hidden"><div class="box">
+  <div id="calMsg"></div>
+  <div id="calScroll"><div id="calWrap"><img id="calImg" alt=""></div></div>
+  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="calFull">ใช้เต็มความกว้าง (ข้ามขั้น ③④)</button><button class="btn" id="calCancel">ยกเลิก</button></div>
+</div></div>
+
+<div id="ov" class="hidden">
+  <div class="box">
+    <h2>โหลดรายชื่อชุดใหม่</h2>
+    <label for="newName">ชื่อชุด</label>
+    <input type="text" id="newName" placeholder="ใส่ชื่อกลุ่ม ตามใจเลย">
+    <div id="imgBox" class="hidden">
+      <label for="img">เริ่มจากรูปรายชื่อ (ภาพถ่าย / ภาพหน้าจอ)</label>
+      <input type="file" id="img" accept="image/*">
+      <div id="imgSt" class="hint"></div>
+    </div>
+    <textarea id="paste" class="hidden"></textarea>
+    <label for="file">หรือเลือกไฟล์รายชื่อ</label>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt">
+    <div id="pv" class="hidden"></div>
+    <div class="acts">
+      <button class="btn" id="cancelBtn">ยกเลิก</button>
+      <button class="btn primary" id="createBtn" disabled>สร้างชุดนี้</button>
+    </div>
+  </div>
+</div>
+
+<div id="gov" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow:auto;z-index:60">
+  <div style="background:var(--card);border-radius:16px;padding:18px;max-width:560px;width:100%;border:1px solid var(--line)">
+    <h2 style="margin:0 0 6px;font-size:16px">สำรองข้อมูลของฉัน</h2>
+    <div class="sub" style="margin-bottom:8px">ทุกครั้งที่ติ๊กหรือพิมพ์ ระบบจะสำรองลงที่เก็บกลางของอุ๋ยให้เอง แยกเป็นไฟล์ของแต่ละคน ถ้าเครื่องหรือเบราว์เซอร์ข้อมูลหาย ใส่ค่าเดิมอีกครั้งก็ได้ข้อมูลคืน</div>
+    <label style="display:block;font-weight:500;margin:10px 0 4px">ชื่อของฉัน (ใช้ตั้งชื่อไฟล์ ห้ามซ้ำกับคนอื่น)</label>
+    <input type="text" id="ghName" style="width:100%" placeholder="เช่น พี่นก หรือ กลุ่มสาขา 182" autocomplete="off">
+    <label style="display:block;font-weight:500;margin:10px 0 4px">รหัส (Token) ที่อุ๋ยส่งให้</label>
+    <input type="text" id="ghTok" style="width:100%;-webkit-text-security:disc" autocomplete="off" spellcheck="false">
+    <details style="margin-top:10px"><summary class="sub" style="cursor:pointer">ตั้งค่าที่เก็บ (ปกติไม่ต้องแก้)</summary>
+      <label style="display:block;font-weight:500;margin:8px 0 4px">ชื่อผู้ใช้ GitHub ของเจ้าของที่เก็บ</label>
+      <input type="text" id="ghUser" style="width:100%" value="frauaura-max" autocomplete="off">
+      <label style="display:block;font-weight:500;margin:8px 0 4px">ชื่อ repo</label>
+      <input type="text" id="ghRepo" style="width:100%" value="checklist-data" autocomplete="off">
+    </details>
+    <div class="sub" style="margin-top:6px">รหัสเก็บในเครื่องนี้และส่งไปที่ GitHub เท่านั้น อย่าส่งต่อให้คนนอกกลุ่ม</div>
+    <div id="ghMsg" class="sub" style="margin-top:8px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="ghOff">ปิดการสำรอง</button>
+      <button class="btn" id="ghCancel">ปิดหน้าต่าง</button>
+      <button class="btn primary" id="ghSave">บันทึกและทดสอบ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ใช้งานในเครื่องนี้ ไม่ต้องล็อกอิน: เก็บในเบราว์เซอร์ + สำรองอัตโนมัติไป GitHub ของเจ้าของเครื่อง (ถ้าตั้งค่า) */
+(function(){
+  const KEY="checklist-thepchedi-v1", GK="checklist-gh-v1";
+  let store={}; try{ store=JSON.parse(localStorage.getItem(KEY)||"{}"); }catch(e){}
+  let ts=+(localStorage.getItem(KEY+"-ts")||0);
+  let gh=null; try{ gh=JSON.parse(localStorage.getItem(GK)||"null"); }catch(e){}
+  let sha=null, timer=null, busy=false;
+  const subs=[];
+  try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+
+  const badge=t=>{ const el=document.getElementById("ghSt"); if(el) el.textContent=t||""; };
+  const hhmm=()=>new Date().toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"});
+  function saveLocal(){ try{ localStorage.setItem(KEY,JSON.stringify(store)); localStorage.setItem(KEY+"-ts",String(ts)); }catch(e){} }
+  function snap(path){
+    const pre=path+"/", docs=[];
+    Object.keys(store).forEach(p=>{ if(p.indexOf(pre)===0 && p.slice(pre.length).indexOf("/")<0) docs.push({id:p.slice(pre.length),data:()=>store[p]}); });
+    return {docs};
+  }
+  function notify(p){ const col=p.slice(0,p.lastIndexOf("/")); subs.slice().forEach(s=>{ if(s.path===col) setTimeout(()=>s.cb(snap(col)),0); }); }
+  function notifyAll(){ subs.slice().forEach(s=>setTimeout(()=>s.cb(snap(s.path)),0)); }
+  function changed(p){ ts=Date.now(); saveLocal(); notify(p); schedulePush(); }
+  function doc(p){ return {
+    set(d){ store[p]=JSON.parse(JSON.stringify(d)); changed(p); return Promise.resolve(); },
+    delete(){ delete store[p]; changed(p); return Promise.resolve(); },
+    update(d){ store[p]=Object.assign({},store[p]||{},d); changed(p); return Promise.resolve(); } }; }
+  function collection(path){ return {
+    doc:id=>doc(path+"/"+id),
+    onSnapshot(cb){ const s={path,cb}; subs.push(s); setTimeout(()=>cb(snap(path)),0); return ()=>{ const i=subs.indexOf(s); if(i>=0) subs.splice(i,1); }; } }; }
+
+  /* ---- GitHub backup (the person's own private repo) ---- */
+  const url=()=>"https://api.github.com/repos/"+encodeURIComponent(gh.user)+"/"+encodeURIComponent(gh.repo)+"/contents/"+("data/"+(gh.name||"default")+".json").split("/").map(encodeURIComponent).join("/");
+  const hdr=()=>({"Authorization":"Bearer "+gh.token,"Accept":"application/vnd.github+json"});
+  const b64=s=>{ const b=new TextEncoder().encode(s); let o=""; b.forEach(x=>o+=String.fromCharCode(x)); return btoa(o); };
+  const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+  async function pull(){
+    const r=await fetch(url(),{headers:hdr()});
+    if(r.status===404){ sha=null; return "empty"; }
+    if(!r.ok) throw new Error("GitHub "+r.status);
+    const j=await r.json(); sha=j.sha;
+    const remote=JSON.parse(unb64(j.content));
+    if((remote.ts||0)>ts){ store=remote.store||{}; ts=remote.ts; saveLocal(); notifyAll(); return "pulled"; }
+    return "local-newer";
+  }
+  async function push(){
+    const send=()=>fetch(url(),{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},hdr()),
+      body:JSON.stringify(Object.assign({message:"checklist backup "+new Date().toISOString(),content:b64(JSON.stringify({ts,store}))},sha?{sha}:{}))});
+    let r=await send();
+    if(r.status===409||r.status===422){ const g=await fetch(url(),{headers:hdr()}); if(g.ok){ sha=(await g.json()).sha; r=await send(); } }
+    if(!r.ok) throw new Error("GitHub "+r.status);
+    sha=(await r.json()).content.sha;
+  }
+  async function pushNow(){
+    if(!gh) return;
+    if(busy){ schedulePush(); return; }
+    busy=true; badge("☁ กำลังสำรอง…");
+    try{ await push(); badge("☁ สำรองแล้ว "+hhmm()); }
+    catch(e){ badge("☁ สำรองไม่สำเร็จ ("+(e&&e.message||e)+") · ข้อมูลยังอยู่ในเครื่อง"); }
+    busy=false;
+  }
+  function schedulePush(){ if(!gh) return; clearTimeout(timer); timer=setTimeout(pushNow,1500); }
+
+  window.__gh={
+    get:()=>gh,
+    async set(cfg){
+      gh=cfg; sha=null;
+      const how=await pull();               // throws if token/repo wrong
+      localStorage.setItem(GK,JSON.stringify(gh));
+      if(how!=="pulled"){ await push(); }
+      badge("☁ สำรองแล้ว "+hhmm());
+      return how;
+    },
+    off(){ gh=null; sha=null; try{ localStorage.removeItem(GK); }catch(e){} badge(""); }
+  };
+
+
+  const READ_API_URL="https://checklist-reader.frauaura.workers.dev";
+  async function sampleFn(_p,opts){
+    let pass=localStorage.getItem("checklist-pass")||"";
+    if(!pass){ pass=(window.prompt("ใส่รหัสผ่านสำหรับอ่านรูป (ขอจากอุ๋ย)")||"").trim(); if(!pass) throw new Error("ต้องใส่รหัสผ่าน"); }
+    const blob=opts.images[0];
+    const b64=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(",")[1]); fr.onerror=rej; fr.readAsDataURL(blob); });
+    let r; try{ r=await fetch(READ_API_URL,{method:"POST",headers:{"Content-Type":"application/json","X-Passcode":pass},body:JSON.stringify({image:b64,mediaType:blob.type||"image/jpeg"})}); }catch(e){ throw new Error("ติดต่อตัวกลางไม่ได้ (ตรวจอินเทอร์เน็ต/ลิงก์ Worker)"); }
+    if(r.status===401){ localStorage.removeItem("checklist-pass"); throw new Error("รหัสผ่านไม่ถูกต้อง (พิมพ์ใหม่แล้วลองอีกครั้ง)"); }
+    if(!r.ok){ let d=""; try{ d=(await r.json()).error||""; }catch(e){} throw new Error("ตัวกลางตอบ "+r.status+(d?" "+d:"")+(r.status===502?" · รหัส API ใน Cloudflare อาจไม่ถูกต้องหรือไม่มีเครดิต":"")); }
+    localStorage.setItem("checklist-pass",pass);
+    const j=await r.json(); return {text:j.text||""};
+  }
+  sampleFn.limits=async()=>({images:true});
+  window.claude={ use: async n=>{
+    if(n==="sample") return READ_API_URL.indexOf("__")===0 ? null : sampleFn;
+    if(n!=="db") return null;
+    if(gh){
+      try{ await Promise.race([pull(),new Promise((_,j)=>setTimeout(()=>j(new Error("หมดเวลา")),6000))]); badge("☁ เชื่อมกับที่เก็บสำรองแล้ว"); }
+      catch(e){ badge("☁ ต่อ GitHub ไม่ได้ ("+(e&&e.message||e)+") · ใช้ข้อมูลในเครื่อง"); }
+    }
+    return {collection,doc};
+  }};
+})();
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const EMPTY = {nick:"", line:"", inn:false, inAt:"", buddy:"", foodMode:"", foodNew:"", engT:"", engF:"", engL:"", fix:"", thx:false, thT:"", thF:"", thL:"", job:"", c6t:"", c6b:false, c7t:"", c7b:false};
+const JOBS=[["ถือป้ายกลุ่ม",1],["ถือธงชาติ",1],["ถือธงธรรมจักร",1],["ถือธงสถาบัน",1],["ถือถุงสายรุ้ง (ของส่วนกลาง)",1],["สำรอง: ถือป้ายกลุ่ม",1],["สำรอง: ถือธงชาติ",1],["สำรอง: ถือธงธรรมจักร",1],["สำรอง: ถือธงสถาบัน",1],["สำรอง: ถือถุงสายรุ้ง (ของส่วนกลาง)",1],["แบกถุงเค็ม (เสื้อผ้าใช้แล้ว) ส่งจุดอำนวยการ",2],["แบกถุงใส่นอน ส่งจุดอำนวยการ",2],["รับอาหารกลางวัน",2],["ช่วยเก็บขยะประจำกลุ่มก่อนเปลี่ยนฐาน",2]];
+const cfgDefault = {c6name:"", c6type:"text", c7name:"", c7type:"text"};
+
+let db=null, listsCol=null, studentsCol=null, unsubStudents=null;
+let lists = {};            // id -> parsed list {name, headers, rows, c6name...}
+let curId = null, cur = null, state = [], cfg = {...cfgDefault};
+let filter="all", query="";
+
+const dataOf = d => (typeof d.data==="function" ? d.data() : d.data);
+function mk(tag, props, ...kids){ const e=document.createElement(tag); Object.assign(e, props||{}); kids.forEach(k=>e.append(k)); return e; }
+function opts(sel, list){ list.forEach(([v,t])=>sel.append(mk("option",{value:v,textContent:t}))); return sel; }
+function setStatus(t){ $("#status").textContent = t; }
+function fmtTime(iso){
+  if(!iso) return ""; const d=new Date(iso); if(isNaN(d)) return "";
+  return d.toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+}
+function nameIndex(headers){
+  let i = headers.findIndex(h=>/^ชื่อ(-|\s)?(สกุล|นามสกุล)?$/.test(h.trim()));
+  if(i<0) i = headers.findIndex(h=>/^ชื่อ/.test(h.trim()) && !/สาขา/.test(h));
+  return i<0 ? 0 : i;
+}
+
+/* ---------- build the table for the current list ---------- */
+function appendNewCells(row,td){
+    const nick=mk("input",{type:"text",placeholder:"ชื่อเล่น"}); nick.dataset.k="nick";
+    td("new first","ชื่อเล่น",nick);
+    const ln=mk("input",{type:"text",placeholder:"ชื่อไลน์"}); ln.dataset.k="line";
+    td("new","ชื่อไลน์",ln);
+    const ic=td("new","1. เช็คอิน");
+    const cb=mk("input",{type:"checkbox",className:"cb"}); cb.dataset.k="inn";
+    ic.append(cb, mk("span",{className:"time"}));
+    const bd=mk("select"); bd.dataset.k="buddy"; bd.append(mk("option",{value:"",textContent:"— เลือกบัดดี้ —"}));
+    td("new","2. บัดดี้",bd);
+    const fc=td("new food","3. อาหาร");
+    const fm=opts(mk("select"),[["","— เลือก —"],["ok","ยืนยัน"],["edit","แก้ไข"]]); fm.dataset.k="foodMode";
+    const fn=opts(mk("select"),[["","เลือกอาหาร"],["ทั่วไป","ทั่วไป"],["มังสวิรัติ","มังสวิรัติ"]]); fn.dataset.k="foodNew";
+    fc.append(fm,fn);
+    const tc=td("new eng thai","4. แก้ชื่อภาษาไทย");
+    const tx=mk("input",{type:"checkbox",className:"cb"}); tx.dataset.k="thx"; tc.append(tx,mk("span",{className:"tlab",textContent:"แก้"}));
+    [["thT","คำนำหน้า"],["thF","ชื่อ"],["thL","สกุล"]].forEach(([k,ph])=>{
+      const inp=mk("input",{type:"text",placeholder:ph}); inp.dataset.k=k; inp.className="e"+k.slice(2);
+      tc.append(inp);
+    });
+    const ec=td("new eng","5. ชื่อภาษาอังกฤษ");
+    [["engT","คำนำหน้า"],["engF","ชื่อ"],["engL","สกุล"]].forEach(([k,ph])=>{
+      const inp=mk("input",{type:"text",placeholder:ph}); inp.dataset.k=k; inp.className="e"+k.slice(3);
+      ec.append(inp);
+    });
+    const jb=mk("select"); jb.dataset.k="job";
+    td("new job","6. งานที่รับผิดชอบ",jb);
+    [["c7t","c7b"]].forEach(([kt,kb],j)=>{
+      const c=td("new custom","");
+      c.dataset.col="c"+(j+7); c.dataset.labelKey="c"+(j+7);
+      const t=mk("input",{type:"text"}); t.dataset.k=kt; t.className="ct";
+      const b=mk("input",{type:"checkbox",className:"cb cc"}); b.dataset.k=kb;
+      c.append(t,b);
+    });
+    const T=["name","name","in","buddy","food","thai","eng","job","more"], ch=row.children;
+    for(let k=0;k<9;k++) ch[ch.length-9+k].dataset.t=T[k];
+}
+
+function buildTable(){
+  const thead=$("#thead"), tbody=$("#rows");
+  thead.textContent=""; tbody.textContent="";
+  if(!cur){ return; }
+  const H=cur.headers, R=cur.rows, ni=nameIndex(H);
+  const tr=mk("tr");
+  const SP=stripsOn();
+  $("#tbl").classList.toggle("strips",SP);
+  tr.append(mk("th",{textContent:"ลำดับ"}));
+  const stripTh=()=>{ const th=mk("th",{className:"stripc"}); if(cur.gHd!=null&&cur.gHd<cur.gTop){ const d=mk("div",{className:"strip sd"}); stripStyleRaw(d,cur.gHd,cur.gTop-cur.gHd); th.append(d); } else th.textContent="ชื่อ (จากรูปต้นฉบับ)"; return th; };
+  let sDone=!SP;
+  H.forEach((h,i)=>{
+    const show=SP&&TXT.test(h);
+    if(!sDone&&!show&&!/ลำดับ/.test(h)){ tr.append(stripTh()); sDone=true; }
+    tr.append(mk("th",{textContent:h,className:(i===ni?"sticky ":"")+(SP&&!show?"rost":"")}));
+  });
+  if(!sDone) tr.append(stripTh());
+  const newTh=(html,id)=>{ const th=mk("th",{className:"new"}); th.innerHTML=html; if(id) th.id=id; tr.append(th); };
+  newTh("ชื่อเล่น");
+  newTh("ชื่อไลน์");
+  newTh("1. เช็คอิน");
+  newTh("2. บัดดี้");
+  newTh('3. อาหาร <span class="tag">ยืนยัน / แก้ไข</span>');
+  newTh('4. แก้ชื่อภาษาไทย <span class="tag">ติ๊กถ้าแก้</span>');
+  newTh('5. ชื่อภาษาอังกฤษ <span class="tag">คำนำหน้า / ชื่อ / สกุล</span>');
+  newTh("6. งานที่รับผิดชอบ");
+  newTh("",null); { const th=tr.children[tr.children.length-1]; th.classList.add("th7");
+    const hi=mk("input",{type:"text",className:"hdr7",placeholder:"7. พิมพ์ชื่อหัวตรงนี้"});
+    hi.addEventListener("change",()=>{ cfg.c7name=hi.value.trim(); paintCfg(); saveCfg(); });
+    const hs=opts(mk("select"),[["text","ช่องพิมพ์"],["check","ช่องติ๊ก"]]); hs.className="hdr7t";
+    hs.addEventListener("change",()=>{ cfg.c7type=hs.value; paintAll(); saveCfg(); });
+    th.append(hi,hs); }
+  { const T=["name","name","in","buddy","food","thai","eng","job","more"], ch=tr.children; for(let k=0;k<9;k++) ch[ch.length-9+k].dataset.t=T[k]; }
+  $("#tbl").dataset.tab=curTab;
+  thead.append(tr);
+
+  R.forEach((r,i)=>{
+    const row=mk("tr"); row.dataset.i=i;
+    const td=(cls,label,node)=>{ const c=mk("td"); if(cls) c.className=cls; c.dataset.label=label; if(node!==undefined) c.append(node); row.append(c); return c; };
+    td("n","ลำดับ",String(i+1));
+    const addStrip=()=>{ const d=mk("div",{className:"strip sd"}); stripStyle(d,i,R.length); const c=td("stripc","ชื่อ",d);
+      if(cur.gM!=null&&cur.gM>(cur.gL||0)){ const m=mk("div",{className:"strip sm"}); stripStyle(m,i,R.length,cur.gM); c.append(m); } };
+    let sd=!SP;
+    H.forEach((h,j)=>{
+      const show=SP&&TXT.test(h);
+      if(!sd&&!show&&!/ลำดับ/.test(h)){ addStrip(); sd=true; }
+      const c=td((j===ni?"name sticky ":"")+"ed"+(SP&&!show?" rost":""),h,r[j]||""); c.dataset.j=j; c.title="แตะเพื่อแก้ไข";
+    });
+    if(!sd) addStrip();
+    appendNewCells(row,td);
+    tbody.append(row);
+  });
+  paintImg();
+  paintAll();
+}
+
+function paintImg(){
+  const pn=$("#imgPanel");
+  if(!cur){ pn.classList.add("hidden"); return; }
+  pn.classList.remove("hidden");
+  const has=!!cur.img;
+  $("#imgBoxP").classList.toggle("hidden",!has);
+  $("#imgAttach").classList.toggle("hidden",has);
+  $("#imgSum").textContent=has?"รูปต้นฉบับ (ไว้เทียบชื่อ · แตะรูปเพื่อขยาย)":"รูปต้นฉบับ (ยังไม่มี)";
+  if(has) $("#origImg").src=cur.img;
+  $("#stripBar").classList.toggle("hidden",!has);
+  const on=stripsOn();
+  $("#stripOff").classList.toggle("hidden",!on);
+  $("#stripAuto").textContent=on?"จัดแนวอัตโนมัติใหม่":"ใส่รูปเข้าแถวตาราง (อัตโนมัติ)";
+  if(has) ensureDims();
+}
+
+function colTitle(n){ return cfg[n+"name"] || (n==="c6" ? "6. (ตั้งชื่อหัว)" : "7. (ตั้งชื่อหัว)"); }
+function paintCfg(){
+  ["c6","c7"].forEach(n=>{
+    const nm=$("#"+n+"name"), tp=$("#"+n+"type");
+    if(document.activeElement!==nm) nm.value=cfg[n+"name"];
+    tp.value=cfg[n+"type"];
+    if(n==="c7") document.querySelectorAll(".hdr7").forEach(h=>{ if(document.activeElement!==h) h.value=cfg.c7name||""; });
+    if(n==="c7") document.querySelectorAll(".hdr7t").forEach(h=>{ h.value=cfg.c7type; });
+  });
+  document.querySelectorAll("td.custom").forEach(c=>{ c.dataset.label=colTitle(c.dataset.col); });
+}
+function paintRow(i){
+  const tr=$("#rows").children[i]; if(tr) paintTr(tr,i);
+  const g=$("#gBody").children[i]; if(g) paintTr(g,i);
+}
+function paintTr(tr,i){
+  const s=state[i];
+  tr.classList.toggle("done",!!s.inn);
+  for(const el of tr.querySelectorAll("[data-k]")){
+    const k=el.dataset.k;
+    if(el.type==="checkbox") el.checked=!!s[k];
+    else if(document.activeElement!==el) el.value=s[k]||"";
+  }
+  tr.querySelector(".time").textContent=s.inn?fmtTime(s.inAt):"";
+  tr.querySelector('[data-k="foodNew"]').classList.toggle("hidden",s.foodMode!=="edit");
+  ["thT","thF","thL"].forEach(k=>tr.querySelector('[data-k="'+k+'"]').classList.toggle("hidden",!s.thx));
+  tr.querySelectorAll(".custom").forEach(c=>{
+    const isCheck=cfg[c.dataset.col+"type"]==="check";
+    c.querySelector(".ct").classList.toggle("hidden",isCheck);
+    c.querySelector(".cc").classList.toggle("hidden",!isCheck);
+  });
+}
+function applyFilter(){
+  const q=query.trim().toLowerCase(); let shown=0;
+  [...$("#rows").children].forEach((tr,i)=>{
+    const s=state[i]; if(!s||!cur) return;
+    const text=(cur.rows[i].join(" ")+" "+s.nick+" "+s.line+" "+s.engT+" "+s.engF+" "+s.engL).toLowerCase();
+    let ok=!q||text.includes(q);
+    if(filter==="notin") ok=ok&&!s.inn;
+    if(filter==="nonick") ok=ok&&!s.nick.trim();
+    if(filter==="nofood") ok=ok&&!s.foodMode;
+    tr.classList.toggle("hidden",!ok);
+    if(ok) shown++;
+  });
+  $("#empty").classList.toggle("hidden",shown>0||!cur);
+}
+let curTab="all"; try{ curTab=localStorage.getItem("checklist-tab")||"all"; }catch(e){}
+document.querySelectorAll("#tabs .tab").forEach(b=>b.addEventListener("click",()=>{
+  curTab=b.dataset.tab; try{ localStorage.setItem("checklist-tab",curTab); }catch(e){}
+  paintTabs(); $("#tbl").dataset.tab=curTab; window.scrollTo({top:0});
+}));
+function paintTabs(){ document.querySelectorAll("#tabs .tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===curTab)); }
+function tabCounts(){
+  const n=state.length, c={
+    name:state.filter(s=>s.nick.trim()&&s.line.trim()).length,
+    in:state.filter(s=>s.inn).length,
+    buddy:state.filter(s=>s.buddy.trim()).length,
+    food:state.filter(s=>s.foodMode).length,
+    thai:state.filter(s=>s.thx).length,
+    eng:state.filter(s=>(s.engF||"").trim()).length,
+    job:state.filter(s=>s.job).length,
+    more:state.filter(s=>(s.c7t||"").trim()||s.c7b).length };
+  document.querySelectorAll("#tabs .tab[data-tab]").forEach(b=>{ const i=b.querySelector("i"); if(i&&c[b.dataset.tab]!==undefined) i.textContent=c[b.dataset.tab]+"/"+n; });
+}
+function stats(){
+  tabCounts(); paintTabs();
+  const n=state.length;
+  $("#sIn").textContent=state.filter(s=>s.inn).length+" / "+n;
+  $("#sNick").textContent=state.filter(s=>s.nick.trim()).length+" / "+n;
+  $("#sFood").textContent=state.filter(s=>s.foodMode).length+" / "+n;
+}
+function setOpts(sel,list,val){
+  const key=JSON.stringify(list);
+  if(sel.dataset.sig!==key){
+    sel.dataset.sig=key; sel.textContent="";
+    list.forEach(([v,t])=>sel.append(mk("option",{value:v,textContent:t})));
+  }
+  if(val!==undefined&&!list.some(x=>x[0]===val)){ sel.append(mk("option",{value:val,textContent:val})); }
+  if(document.activeElement!==sel) sel.value=val===undefined?"":val;
+}
+function refreshChoices(){
+  const rows=$("#rows").children, taken={};
+  state.forEach(s=>{ if(s.job) taken[s.job]=(taken[s.job]||0)+1; });
+  state.forEach((s,i)=>{
+    const tr=rows[i]; if(!tr) return;
+    const nicks=[]; state.forEach((o,j)=>{ const n=(o.nick||"").trim(); if(j!==i&&n&&!nicks.includes(n)) nicks.push(n); });
+    setOpts(tr.querySelector('[data-k="buddy"]'),[["","— เลือกบัดดี้ —"],...nicks.map(n=>[n,n])],s.buddy||"");
+    const jl=[["","— เลือกงาน —"]];
+    JOBS.forEach(([j,cap])=>{ const left=cap-(taken[j]||0)+(s.job===j?1:0); if(left>0||s.job===j) jl.push([j,j+(cap>1?" (เหลือ "+Math.max(left,0)+" จาก "+cap+")":"")]); });
+    setOpts(tr.querySelector('[data-k="job"]'),jl,s.job||"");
+  });
+}
+function paintAll(){ paintCfg(); state.forEach((_,i)=>paintRow(i)); refreshChoices(); stats(); applyFilter(); }
+
+/* ---------- saving ---------- */
+function save(i){
+  if(!studentsCol) return;
+  studentsCol.doc("s"+(i+1)).set({...state[i], n:i+1}).catch(()=>setStatus("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"));
+}
+function saveCfg(){
+  if(!listsCol||!curId) return;
+  listsCol.doc(curId).update({...cfg}).catch(()=>setStatus("บันทึกชื่อหัวคอลัมน์ไม่สำเร็จ ลองใหม่อีกครั้ง"));
+}
+
+function onCellChange(e){
+  const el=e.target,k=el.dataset.k; if(!k) return;
+  const i=+el.closest("tr").dataset.i, s=state[i];
+  if(el.type==="checkbox"){
+    s[k]=el.checked;
+    if(k==="inn") s.inAt=el.checked?new Date().toISOString():"";
+    if(k==="thx"&&!el.checked){ s.thT=s.thF=s.thL=""; }
+  } else {
+    s[k]=el.type==="text"?el.value.trim():el.value;
+    if(k==="foodMode"&&s.foodMode!=="edit") s.foodNew="";
+    if(k==="engT"&&!s.engF&&!s.engL&&/\s/.test(s.engT)){
+      // วางชื่อเต็มจากไลน์ช่องเดียว -> แยกลง 3 ช่องให้
+      const w=s.engT.split(/\s+/).filter(Boolean);
+      const isTitle=/^(mr|mrs|ms|miss|mstr|master|dr|prof|rev)\.?$/i.test(w[0]);
+      const t=isTitle?w.shift():"";
+      s.engL=w.length>1?w.pop():"";
+      s.engF=w.join(" "); s.engT=t;
+    }
+  }
+  paintRow(i); if(k==="nick"||k==="job"||k==="buddy") refreshChoices(); stats(); applyFilter(); save(i);
+}
+$("#rows").addEventListener("change",onCellChange);
+$("#gBody").addEventListener("change",onCellChange);
+["c6","c7"].forEach(n=>{
+  $("#"+n+"name").addEventListener("change",e=>{ cfg[n+"name"]=e.target.value.trim(); paintCfg(); saveCfg(); });
+  $("#"+n+"type").addEventListener("change",e=>{ cfg[n+"type"]=e.target.value; paintAll(); saveCfg(); });
+});
+$("#q").addEventListener("input",e=>{ query=e.target.value; applyFilter(); });
+document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===b));
+  filter=b.dataset.f; applyFilter();
+}));
+
+/* ---------- edit roster cells, zoom + attach picture ---------- */
+function saveRows(){
+  if(!listsCol||!curId) return;
+  listsCol.doc(curId).update({rows:JSON.stringify(cur.rows)}).catch(()=>setStatus("บันทึกการแก้ชื่อไม่สำเร็จ ลองใหม่อีกครั้ง"));
+}
+$("#rows").addEventListener("click",e=>{
+  const td=e.target.closest("td.ed"); if(!td||td.querySelector("input")||!cur) return;
+  const i=+td.closest("tr").dataset.i, j=+td.dataset.j, old=cur.rows[i][j]||"";
+  const inp=mk("input",{type:"text",value:old,className:"edit"});
+  td.textContent=""; td.append(inp); inp.focus(); inp.select();
+  let done=false;
+  const finish=ok=>{
+    if(done) return; done=true;
+    const v=ok?inp.value.trim():old;
+    td.textContent=v;
+    if(ok&&v!==old){ cur.rows[i][j]=v; saveRows(); applyFilter(); }
+  };
+  inp.addEventListener("blur",()=>finish(true));
+  inp.addEventListener("keydown",ev=>{ if(ev.key==="Enter") inp.blur(); else if(ev.key==="Escape"){ finish(false); } });
+});
+$("#imgWrap").addEventListener("click",()=>$("#imgWrap").classList.toggle("big"));
+async function thumbOf(file){
+  const bmp=await createImageBitmap(file);
+  const k=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+  c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",0.8);
+}
+$("#attachImg").addEventListener("change",async e=>{
+  const f=e.target.files[0]; if(!f||!listsCol||!curId) return;
+  try{ const d=await thumbOf(f); await listsCol.doc(curId).update({img:d}); }
+  catch(err){ setStatus("แนบรูปไม่สำเร็จ"); }
+});
+
+
+/* ---------- picture-in-row: slice the original image per person ---------- */
+const TXT=/สาขา|อายุ|อาหาร|หลักสูตร/;
+let imgDims={src:"",w:0,h:0};
+function stripsOn(){ return !!(cur&&cur.img&&cur.gTop!=null&&cur.gBot!=null&&cur.gBot>cur.gTop&&imgDims.src===cur.img&&imgDims.w); }
+function ensureDims(){
+  if(!cur||!cur.img||imgDims.src===cur.img) return;
+  const src=cur.img, im=new Image();
+  im.onload=()=>{
+    imgDims={src,w:im.naturalWidth,h:im.naturalHeight};
+    if(cur&&cur.img===src&&cur.gV!=="m"&&cur.gV!=="a3"){
+      const g=autoAlign(im,cur.rows.length);
+      if(g){ Object.assign(cur,g); if(listsCol&&curId) listsCol.doc(curId).update(g).catch(()=>{}); }
+    }
+    if(cur&&cur.img===src&&cur.gTop!=null&&cur.gBot!=null) buildTable();
+  };
+  im.src=src;
+}
+function stripStyleRaw(d,y0,hh,Lo){
+  const L=Lo!=null?Lo:(cur.gL||0), R=cur.gR==null?1:cur.gR, cw=R-L;
+  d.style.setProperty("--ar",((cw*imgDims.w)/(hh*imgDims.h)).toFixed(4));
+  d.style.backgroundImage="url("+cur.img+")";
+  d.style.backgroundSize=(100/cw).toFixed(3)+"% auto";
+  d.style.backgroundPosition=(cw>=0.999?0:(L/(1-cw)*100)).toFixed(3)+"% "+(y0/(1-hh)*100).toFixed(3)+"%";
+}
+function stripStyle(d,i,N,Lo){ const rf=(cur.gBot-cur.gTop)/N; stripStyleRaw(d,cur.gTop+rf*i,rf,Lo); }
+
+/* automatic alignment: find the table's ruling lines in the picture */
+function autoAlign(img,N){
+  try{
+    const lines=detectLines(img); if(lines.length<N+1) return null;
+    const diffs=[]; for(let i=0;i<lines.length-1;i++) diffs.push(lines[i+1]-lines[i]);
+    const sorted=diffs.slice().sort((a,b)=>a-b), med=sorted[Math.floor(sorted.length/2)];
+    let best=[0,0], st=-1;
+    for(let i=0;i<=diffs.length;i++){
+      const ok=i<diffs.length && Math.abs(diffs[i]-med)<=med*0.15;
+      if(ok&&st<0) st=i;
+      if(!ok&&st>=0){ if(i-st>best[1]-best[0]) best=[st,i]; st=-1; }
+    }
+    const run=lines.slice(best[0],best[1]+1);        // consecutive equal-height rules
+    if(run.length<N+1) return null;
+    const hasHead=run.length>=N+2;
+    const top=hasHead?run[1]:run[0], bot=hasHead?run[1+N]:run[N], hd=hasHead?run[0]:null;
+    // vertical rules inside the people rows
+    const w=img.naturalWidth,h=img.naturalHeight,c=document.createElement("canvas"); c.width=w; c.height=h;
+    const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0);
+    const ya=Math.floor(top*h)+3, yb=Math.floor(bot*h)-3, data=g.getImageData(0,0,w,h).data, xs=[];
+    for(let x=0;x<w;x++){
+      let dark=0,n=0;
+      for(let y=ya;y<yb;y+=2){ const k=(y*w+x)*4; const l=0.299*data[k]+0.587*data[k+1]+0.114*data[k+2]; if(l<170) dark++; n++; }
+      if(n&&dark/n>0.9) xs.push(x);
+    }
+    const vs=[]; let a=null,b=null;
+    xs.forEach(x=>{ if(a===null){a=x;b=x;} else if(x-b<=2){b=x;} else { vs.push((a+b)/2/w); a=x;b=x; } });
+    if(a!==null) vs.push((a+b)/2/w);
+    let L=0,R=1; if(vs.length>=8){ L=vs[vs.length-7]; R=vs[vs.length-4]; } else if(vs.length>=6){ L=vs[0]; R=vs[vs.length-4]; } else if(vs.length>=2){ L=vs[0]; R=vs[vs.length-1]; }
+    let M=null; if(vs.length>=7) M=vs[vs.length-6];
+    return {gTop:top,gBot:bot,gHd:hd,gL:L,gR:R,gM:M,gV:"a3"};
+  }catch(e){ return null; }
+}
+function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
+
+let csStep=0, calV=[];
+function calLine(kind,f,id){
+  const img=$("#calImg"); let el=document.getElementById(id);
+  if(!el){ el=mk("div",{className:"cl "+kind,id:id}); $("#calWrap").append(el); }
+  if(kind==="h") el.style.top=(f*img.clientHeight)+"px"; else el.style.left=(f*img.clientWidth)+"px";
+}
+function calMsg(){
+  $("#calMsg").textContent=["","① แตะที่เส้นขอบบนของแถวแรก (คนที่ 1)","② แตะที่เส้นขอบล่างของแถวสุดท้าย (คนสุดท้ายที่มีชื่อ)","③ แตะขอบซ้ายของส่วนที่อยากเห็นในแต่ละแถว (เช่น ก่อนช่อง ชื่อ)","④ แตะขอบขวาของส่วนที่อยากเห็น (เช่น หลังช่อง สกุล)"][csStep];
+}
+$("#stripBtn").addEventListener("click",()=>{
+  if(!cur||!cur.img) return;
+  csStep=1; calV=[]; $("#calWrap").querySelectorAll(".cl").forEach(e=>e.remove());
+  const im=$("#calImg"); im.style.width=Math.min(1100,Math.max(700,window.innerWidth*1.6))+"px"; im.src=cur.img;
+  $("#calOv").classList.remove("hidden"); calMsg();
+});
+$("#stripAuto").addEventListener("click",async()=>{
+  if(!cur||!cur.img) return;
+  const im=await loadImg(cur.img), g=im&&autoAlign(im,cur.rows.length);
+  if(!g){ $("#stripSt").textContent="หาเส้นตารางในรูปไม่เจอ ลองกด \"จัดแนวเอง\""; return; }
+  $("#stripSt").textContent="";
+  Object.assign(cur,g);
+  if(listsCol&&curId) listsCol.doc(curId).update(g).catch(()=>setStatus("บันทึกการจัดแนวไม่สำเร็จ"));
+  buildTable();
+});
+function calClose(){ $("#calOv").classList.add("hidden"); csStep=0; }
+$("#calCancel").addEventListener("click",calClose);
+function calSave(L,R){
+  const upd={gTop:calV[0],gBot:calV[1],gHd:null,gM:null,gL:L,gR:R,gV:"m"};
+  Object.assign(cur,upd);
+  if(listsCol&&curId) listsCol.doc(curId).update(upd).catch(()=>setStatus("บันทึกการจัดแนวไม่สำเร็จ"));
+  calClose(); buildTable();
+}
+$("#calFull").addEventListener("click",()=>{ if(csStep>=3) calSave(0,1); else $("#calMsg").textContent="ต้องแตะ ① ② ก่อน"; });
+$("#calWrap").addEventListener("click",e=>{
+  if(!csStep) return;
+  const img=$("#calImg"), r=img.getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height;
+  if(csStep<=2){
+    let best=fy,bd=0.012; try{ detectLines(img).forEach(l=>{ const d=Math.abs(l-fy); if(d<bd){bd=d;best=l;} }); }catch(_){}
+    if(csStep===2&&best<=calV[0]+0.01){ $("#calMsg").textContent="ขอบล่างต้องอยู่ต่ำกว่าขอบบน แตะใหม่"; return; }
+    calV.push(best); calLine("h",best,"cl"+csStep); csStep++; calMsg(); return;
+  }
+  if(csStep===3){ calV.push(fx); calLine("v",fx,"cl3"); csStep=4; calMsg(); return; }
+  if(fx<=calV[2]+0.02){ $("#calMsg").textContent="ขอบขวาต้องอยู่ทางขวาของขอบซ้าย แตะใหม่"; return; }
+  calSave(calV[2],fx);
+});
+$("#stripOff").addEventListener("click",()=>{
+  if(!confirm("กลับเป็นตัวอักษร (รูปเดิมยังอยู่)?")) return;
+  const upd={gTop:null,gBot:null,gHd:null,gL:0,gR:1,gV:"m"}; Object.assign(cur,upd);
+  if(listsCol&&curId) listsCol.doc(curId).update(upd).catch(()=>{});
+  buildTable();
+});
+
+/* ---------- grid view: the original picture with the new columns continuing from it ---------- */
+let viewMode="list", calStep=0, calTmp=null, linesCache={src:"",lines:[]};
+function setView(m){
+  viewMode=m;
+  $("#gView").classList.toggle("hidden",m!=="img");
+  $("#listWrap").classList.toggle("hidden",m==="img");
+  $("#vList").classList.toggle("on",m==="list"); $("#vImg").classList.toggle("on",m==="img");
+  if(m==="img") buildGrid();
+}
+$("#vList").addEventListener("click",()=>setView("list"));
+$("#vImg").addEventListener("click",()=>setView("img"));
+function detectLines(img){
+  if(linesCache.src===img.src && linesCache.lines.length) return linesCache.lines;
+  const w=img.naturalWidth,h=img.naturalHeight;
+  const c=document.createElement("canvas"); c.width=w; c.height=h;
+  const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0);
+  const x0=Math.floor(w*0.1), x1=Math.floor(w*0.9), data=g.getImageData(0,0,w,h).data, ys=[];
+  for(let y=0;y<h;y++){
+    let dark=0,n=0;
+    for(let x=x0;x<x1;x+=2){ const k=(y*w+x)*4; const l=0.299*data[k]+0.587*data[k+1]+0.114*data[k+2]; if(l<150) dark++; n++; }
+    if(dark/n>0.6) ys.push(y);
+  }
+  const lines=[]; let a=null,b=null;
+  ys.forEach(y=>{ if(a===null){a=y;b=y;} else if(y-b<=2){b=y;} else { lines.push((a+b)/2/h); a=y;b=y; } });
+  if(a!==null) lines.push((a+b)/2/h);
+  linesCache={src:img.src,lines};
+  return lines;
+}
+function snapLine(fy){
+  const img=$("#gImg"); let best=fy,bd=0.012;
+  try{ detectLines(img).forEach(l=>{ const d=Math.abs(l-fy); if(d<bd){bd=d;best=l;} }); }catch(e){}
+  return best;
+}
+function buildGrid(){
+  if(!cur||!cur.img) return;
+  const img=$("#gImg");
+  if(img.dataset.src!==cur.img){ img.dataset.src=cur.img; img.onload=()=>layoutGrid(); img.src=cur.img; }
+  else if(img.naturalWidth) layoutGrid();
+}
+function drawLine(fy,id){
+  const img=$("#gImg"), box=$("#gLines");
+  let el=document.getElementById(id);
+  if(!el){ el=mk("div",{className:"gline",id:id}); box.append(el); }
+  el.style.top=(fy*img.getBoundingClientRect().height)+"px";
+}
+function layoutGrid(){
+  const img=$("#gImg"), nw=img.naturalWidth, nh=img.naturalHeight; if(!nw||!cur) return;
+  const N=cur.rows.length, has=cur.gTop!=null&&cur.gBot!=null&&cur.gBot>cur.gTop;
+  const z=(+$("#gZoom").value)/100;
+  const rowN=has?(cur.gBot-cur.gTop)*nh/N:24;
+  const sc=has?(30/rowN)*z:Math.min(1,900/nw)*z;
+  img.style.width=Math.round(nw*sc)+"px"; img.style.height=Math.round(nh*sc)+"px";
+  const head=$("#gHead"), body=$("#gBody"), tbl=$("#gTbl");
+  head.textContent=""; body.textContent="";
+  $("#gLines").textContent="";
+  if(!has){
+    tbl.classList.add("hidden");
+    $("#gMsg").textContent="ยังไม่ได้จัดแนว: กด \"จัดแนวตารางกับรูป\" แล้วแตะ 2 จุดบนรูป (ขอบบนของคนแรก และขอบล่างของคนสุดท้าย)";
+    return;
+  }
+  tbl.classList.remove("hidden");
+  if(calStep===0) $("#gMsg").textContent="";
+  const T=cur.gTop*nh*sc, Hh=(cur.gBot-cur.gTop)*nh*sc/N;
+  tbl.style.setProperty("--gt",T.toFixed(2)+"px"); tbl.style.setProperty("--gh",Hh.toFixed(3)+"px");
+  const tr=mk("tr");
+  const labels=["ชื่อเล่น","ชื่อไลน์","1. เช็คอิน","2. บัดดี้","3. อาหาร","4. ชื่อภาษาอังกฤษ","5. ข้อมูลที่จะแก้",colTitle("c6"),colTitle("c7")];
+  labels.forEach((t,k)=>{ const th=mk("th"); const d=mk("div",{className:"gl",textContent:t}); th.append(d); if(k===7) th.classList.add("th6"),d.classList.add("th6"); if(k===8) th.classList.add("th7"),d.classList.add("th7"); tr.append(th); });
+  head.append(tr);
+  // keep label text in the inner div for the custom headers
+  document.querySelectorAll("#gHead th.th6,#gHead th.th7").forEach(th=>th.classList.remove("th6","th7"));
+  for(let i=0;i<N;i++){
+    const row=mk("tr"); row.dataset.i=i;
+    const td=(cls,label,node)=>{ const c=mk("td",{className:(cls||"").replace(" first","")}); if(node!==undefined) c.append(node); row.append(c); return c; };
+    appendNewCells(row,td);
+    body.append(row);
+  }
+  state.forEach((_,i)=>{ const g=body.children[i]; if(g) paintTr(g,i); });
+  drawLine(cur.gTop,"lnTop"); drawLine(cur.gBot,"lnBot");
+}
+$("#gZoom").addEventListener("input",()=>{ if(viewMode==="img") layoutGrid(); });
+$("#gCal").addEventListener("click",()=>{
+  calStep=1; calTmp=null; $("#gImgCol").classList.add("cal");
+  $("#gMsg").textContent="① แตะที่เส้นขอบบนของแถวแรก (คนที่ 1) บนรูป";
+});
+$("#gImgCol").addEventListener("click",e=>{
+  if(!calStep) return;
+  const img=$("#gImg"), r=img.getBoundingClientRect(), y=snapLine((e.clientY-r.top)/r.height);
+  if(calStep===1){ calTmp=y; calStep=2; drawLine(y,"lnTmp"); $("#gMsg").textContent="② แตะที่เส้นขอบล่างของแถวสุดท้าย (คนสุดท้าย)"; return; }
+  if(y<=calTmp+0.01){ $("#gMsg").textContent="ขอบล่างต้องอยู่ต่ำกว่าขอบบน ลองแตะจุดที่ ② ใหม่"; return; }
+  calStep=0; $("#gImgCol").classList.remove("cal");
+  cur.gTop=calTmp; cur.gBot=y;
+  if(listsCol&&curId) listsCol.doc(curId).update({gTop:calTmp,gBot:y}).catch(()=>setStatus("บันทึกการจัดแนวไม่สำเร็จ"));
+  $("#gMsg").textContent="จัดแนวแล้ว · ถ้ายังไม่ตรง กด \"จัดแนวตารางกับรูป\" ใหม่ได้";
+  layoutGrid();
+});
+
+
+$("#clrBtn").addEventListener("click",()=>{
+  if(!cur||!state.length) return;
+  if(!confirm("ล้างข้อมูลที่กรอกทั้งหมดของชุดนี้ (ชื่อเล่น เช็คอิน ฯลฯ)?\nรายชื่อและรูปต้นฉบับจะยังอยู่ — ล้างแล้วกู้คืนไม่ได้")) return;
+  if(!confirm("ยืนยันอีกครั้ง: ล้างข้อมูลที่กรอกทั้งหมด")) return;
+  state.forEach((_,i)=>{ state[i]={...EMPTY}; save(i); });
+  paintAll(); if(viewMode==="img") buildGrid();
+  setStatus("ล้างข้อมูลที่กรอกแล้ว");
+});
+
+
+$("#delBtn").addEventListener("click",async()=>{
+  if(!cur||!curId||!listsCol) return;
+  const id=curId, name=cur.name, n=cur.rows.length;
+  if(!confirm("ลบทั้งชุด \""+name+"\" ("+n+" คน)?\nรายชื่อ รูป และข้อมูลที่กรอกทั้งหมดจะหายไป กู้คืนไม่ได้")) return;
+  if(!confirm("ยืนยันอีกครั้ง: ลบชุด \""+name+"\" ทิ้งถาวร")) return;
+  try{
+    if(unsubStudents){ unsubStudents(); unsubStudents=null; }
+    const col=db.collection("lists/"+id+"/students");
+    for(let i=1;i<=n;i++) await col.doc("s"+i).delete();
+    await listsCol.doc(id).delete();
+    studentsCol=null; curId=null; cur=null; location.hash="";
+    setStatus("ลบชุด \""+name+"\" แล้ว");
+  }catch(e){ setStatus("ลบไม่สำเร็จ: "+(e&&e.message||e)); }
+});
+
+/* ---------- lists ---------- */
+function parseList(d){
+  let headers=[],rows=[];
+  try{ headers=JSON.parse(d.headers||"[]"); rows=JSON.parse(d.rows||"[]"); }catch(e){}
+  const o={name:String(d.name||"ไม่มีชื่อ"),headers,rows,createdAt:String(d.createdAt||""),img:String(d.img||""),gV:String(d.gV||""),gM:(d.gM===undefined||d.gM===null||d.gM==='')?null:Number(d.gM),gHd:(d.gHd===undefined||d.gHd===null||d.gHd==='')?null:Number(d.gHd),gL:(d.gL===undefined||d.gL===null||d.gL==="")?0:Number(d.gL),gR:(d.gR===undefined||d.gR===null||d.gR==="")?1:Number(d.gR),gTop:(d.gTop===undefined||d.gTop===""||d.gTop===null)?null:Number(d.gTop),gBot:(d.gBot===undefined||d.gBot===""||d.gBot===null)?null:Number(d.gBot)};
+  for(const k of Object.keys(cfgDefault)) o[k]=typeof d[k]==="string"?d[k]:cfgDefault[k];
+  return o;
+}
+function renderSelect(){
+  const sel=$("#listSel"); sel.textContent="";
+  const ids=Object.keys(lists).sort((a,b)=>(a==="main"?"":lists[a].createdAt+a).localeCompare(b==="main"?"":lists[b].createdAt+b));
+  ids.forEach(id=>sel.append(mk("option",{value:id,textContent:lists[id].name+" ("+lists[id].rows.length+" คน)"})));
+  if(curId) sel.value=curId;
+}
+function wantedId(){
+  const m=location.hash.match(/^#list-([A-Za-z0-9]+)$/);
+  if(m&&lists[m[1]]) return m[1];
+  if(lists.main) return "main";
+  return Object.keys(lists)[0]||null;
+}
+function switchTo(id){
+  const sameList = id===curId;
+  curId=id; cur=id?lists[id]:null;
+  if(cur){ Object.keys(cfgDefault).forEach(k=>cfg[k]=cur[k]); }
+  $("#title").textContent=cur?cur.name:"เช็คลิสต์ผู้เข้าสอบ";
+  document.title=cur?("เช็คลิสต์ · "+cur.name):"เช็คลิสต์ผู้เข้าสอบ";
+  renderSelect();
+  if(sameList && state.length===(cur?cur.rows.length:0)){ paintImg(); paintAll(); if(viewMode==="img") buildGrid(); return; }
+  if(typeof unsubStudents==="function"){ try{unsubStudents();}catch(e){} }
+  unsubStudents=null; studentsCol=null;
+  state=cur?cur.rows.map(()=>({...EMPTY})):[];
+  buildTable();
+  if(!cur||!db) return;
+  studentsCol=db.collection("lists/"+id+"/students");
+  const my=id;
+  unsubStudents=studentsCol.onSnapshot(snap=>{
+    if(curId!==my) return;
+    const docs=snap.docs||(Array.isArray(snap)?snap:[]);
+    docs.forEach(d=>{
+      const data=dataOf(d); if(!data) return;
+      const i=(+data.n||0)-1; if(i<0||i>=state.length) return;
+      const o={...EMPTY};
+      for(const k of Object.keys(EMPTY)){
+        if(data[k]===undefined) continue;
+        o[k]=typeof EMPTY[k]==="boolean"?!!data[k]:String(data[k]);
+      }
+      state[i]=o;
+    });
+    paintAll();
+  },()=>setStatus("เชื่อมต่อการบันทึกไม่สำเร็จ ลองรีเฟรชหน้านี้"));
+}
+$("#listSel").addEventListener("change",e=>{ location.hash="list-"+e.target.value; });
+window.addEventListener("hashchange",()=>{ const id=wantedId(); if(id&&id!==curId) switchTo(id); });
+
+/* ---------- loading a new roster ---------- */
+let pending=null, pendingImg="";
+function splitLine(l,d){
+  const out=[]; let cur="",q=false;
+  for(let i=0;i<l.length;i++){
+    const c=l[i];
+    if(q){ if(c==='"'){ if(l[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===d){ out.push(cur); cur=""; }
+    else cur+=c;
+  }
+  out.push(cur); return out.map(x=>x.trim());
+}
+function parseText(t){
+  const lines=t.replace(/\r/g,"").split("\n").filter(l=>l.trim()!=="");
+  const d=lines.some(l=>l.includes("\t"))?"\t":",";
+  return lines.map(l=>splitLine(l,d));
+}
+function toRoster(aoa){
+  aoa=aoa.map(r=>r.map(c=>String(c==null?"":c).trim())).filter(r=>r.some(c=>c));
+  let hi=aoa.findIndex(r=>r.some(c=>/^ชื่อ/.test(c)&&c.length<=20));
+  if(hi<0) return {error:"ไม่พบแถวหัวตารางที่มีคอลัมน์ \"ชื่อ\""};
+  aoa=aoa.slice(hi);
+  const w=Math.max(...aoa.map(r=>r.length));
+  let headers=Array.from({length:w},(_,i)=>aoa[0][i]||("คอลัมน์ "+(i+1)));
+  let rows=aoa.slice(1).map(r=>Array.from({length:w},(_,i)=>r[i]||""));
+  const drop=headers.findIndex(h=>/^(ลำดับ|ลำดับที่|no\.?|#)$/i.test(h));
+  if(drop>=0){ headers.splice(drop,1); rows=rows.map(r=>{r.splice(drop,1);return r;}); }
+  const ni=nameIndex(headers);
+  rows=rows.filter(r=>r[ni]);
+  if(!rows.length) return {error:"ไม่พบรายชื่อใต้แถวหัวตาราง"};
+  if(rows.length>500) return {error:"รายชื่อเกิน 500 คน"};
+  return {headers,rows};
+}
+function showPreview(res){
+  const pv=$("#pv"); pv.classList.remove("hidden"); pv.classList.toggle("err",!!res.error);
+  pending=res.error?null:res;
+  if(res.error) pv.textContent=res.error;
+  else{
+    const ni=nameIndex(res.headers);
+    pv.textContent="พบ "+res.rows.length+" คน";
+  }
+  $("#createBtn").disabled=!pending;
+}
+$("#paste").addEventListener("input",e=>{
+  const t=e.target.value;
+  if(!t.trim()){ $("#pv").classList.add("hidden"); pending=null; $("#createBtn").disabled=true; return; }
+  showPreview(toRoster(parseText(t)));
+});
+$("#file").addEventListener("change",async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  pendingImg="";
+  try{
+    let aoa;
+    if(/\.(xlsx|xls)$/i.test(f.name)){
+      if(typeof XLSX==="undefined") throw new Error("โหลดตัวอ่าน Excel ไม่สำเร็จ ลองวางข้อมูลแทน");
+      const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+      aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""});
+    } else aoa=parseText(await f.text());
+    showPreview(toRoster(aoa));
+    if(!$("#newName").value.trim()) $("#newName").value=f.name.replace(/\.[^.]+$/,"");
+  }catch(err){ showPreview({error:String(err.message||err)}); }
+});
+/* read a roster from a picture, then let the person correct it as text */
+let sampler=null;
+(async()=>{
+  try{
+    const s=await claude.use("sample");
+    if(!s) return;
+    const lim=await s.limits();
+    if(lim&&lim.images){ sampler=s; $("#imgBox").classList.remove("hidden"); }
+  }catch(e){}
+})();
+async function shrink(file){
+  const bmp=await createImageBitmap(file);
+  const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));
+  const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+  c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  return await new Promise(r=>c.toBlob(r,"image/jpeg",0.9));
+}
+$("#img").addEventListener("change",async e=>{
+  const f=e.target.files[0]; if(!f||!sampler) return;
+  const st=$("#imgSt"); st.textContent="กำลังอ่านรูป อาจใช้เวลาสักครู่…";
+  try{
+    const blob=await shrink(f);
+    try{ pendingImg=await thumbOf(f); }catch(e2){ pendingImg=""; }
+    const prompt="The image is a table listing people (Thai text). Read it and return ONLY a JSON object {\"headers\":[...],\"rows\":[[...],...]}. "+
+      "Use the table's header row exactly as written, but leave out the running-number column (ลำดับ). "+
+      "Include one row per person; skip empty rows, titles and summary/total rows. "+
+      "Every cell is a string; keep leading zeros (e.g. \"075\"). Copy Thai text exactly as shown, do not correct spelling. "+
+      "If the image has no header row, use headers [\"คำนำหน้า\",\"ชื่อ\",\"สกุล\"]. No explanation, no code fences.";
+    const out=await sampler(prompt,{images:[blob],modelTier:"default",cache:false});
+    let t=String(out.text||"").trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
+    const a=t.indexOf("{"), b=t.lastIndexOf("}");
+    const j=JSON.parse(t.slice(a,b+1));
+    if(!Array.isArray(j.headers)||!Array.isArray(j.rows)||!j.rows.length) throw new Error("อ่านตารางจากรูปไม่ได้");
+    const lines=[j.headers,...j.rows].map(r=>r.map(c=>String(c==null?"":c).replace(/[\t\n\r]+/g," ").trim()).join("\t"));
+    $("#paste").value=lines.join("\n");
+    showPreview(toRoster(parseText($("#paste").value)));
+    st.textContent="";
+    if(!$("#newName").value.trim()) $("#newName").value=f.name.replace(/\.[^.]+$/,"");
+  }catch(err){
+    st.textContent="อ่านรูปไม่สำเร็จ: "+String(err&&err.message||err);
+  }
+});
+function openOv(){ $("#ov").classList.remove("hidden"); }
+function closeOv(){
+  $("#ov").classList.add("hidden");
+  $("#newName").value=""; $("#paste").value=""; $("#file").value=""; $("#img").value=""; $("#imgSt").textContent=""; pendingImg="";
+  $("#pv").classList.add("hidden"); pending=null; $("#createBtn").disabled=true;
+}
+$("#newBtn").addEventListener("click",()=>{
+  if(!db){ setStatus("ต้องล็อกอินและมีสิทธิ์แก้ไขก่อนจึงจะโหลดรายชื่อใหม่ได้"); return; }
+  openOv();
+});
+$("#cancelBtn").addEventListener("click",closeOv);
+$("#createBtn").addEventListener("click",async()=>{
+  if(!pending||!listsCol) return;
+  const name=$("#newName").value.trim()||"ชุดรายชื่อใหม่";
+  const id="l"+Date.now().toString(36);
+  $("#createBtn").disabled=true;
+  let geo={};
+  if(pendingImg){ const im=await loadImg(pendingImg), g=im&&autoAlign(im,pending.rows.length); if(g) geo=g; }
+  listsCol.doc(id).set({name,headers:JSON.stringify(pending.headers),rows:JSON.stringify(pending.rows),
+    img:pendingImg||"",...geo,...cfgDefault,createdAt:new Date().toISOString()})
+  .then(()=>{ closeOv(); location.hash="list-"+id; })
+  .catch(()=>{ setStatus("สร้างชุดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง"); $("#createBtn").disabled=false; });
+});
+
+
+$("#expBtn").addEventListener("click",()=>{
+  if(!cur){ setStatus("ยังไม่มีรายชื่อให้ดาวน์โหลด"); return; }
+  const head=["ลำดับ",...cur.headers,"ชื่อเล่น","ชื่อไลน์","เช็คอิน","บัดดี้","อาหาร","อาหารใหม่","แก้ชื่อไทย","ไทย-คำนำหน้า","ไทย-ชื่อ","ไทย-สกุล","ชื่ออังกฤษ-คำนำหน้า","ชื่ออังกฤษ-ชื่อ","ชื่ออังกฤษ-สกุล","งานที่รับผิดชอบ",colTitle("c7")];
+  const rows=cur.rows.map((r,i)=>{ const s=state[i]; return [i+1,...r,s.nick,s.line,s.inn?"✓":"",s.buddy,
+    s.foodMode==="ok"?"ยืนยัน":s.foodMode==="edit"?"แก้ไข":"",s.foodNew,s.thx?"✓":"",s.thT,s.thF,s.thL,s.engT,s.engF,s.engL,s.job,
+    cfg.c7type==="check"?(s.c7b?"✓":""):s.c7t]; });
+  const esc=v=>{ v=String(v); return /^0\d+$/.test(v) ? '="'+v+'"' : '"'+v.replace(/"/g,'""')+'"'; };
+  const csv="﻿"+[head,...rows].map(r=>r.map(esc).join(",")).join("\r\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=(cur.name||"รายชื่อ")+".csv"; document.body.append(a); a.click(); a.remove();
+});
+const gov=$("#gov");
+$("#ghBtn").addEventListener("click",()=>{
+  const g=window.__gh.get()||{};
+  $("#ghUser").value=g.user||"frauaura-max"; $("#ghRepo").value=g.repo||"checklist-data"; $("#ghTok").value=g.token||""; $("#ghName").value=g.name||"";
+  $("#ghMsg").textContent=""; gov.classList.remove("hidden");
+});
+$("#ghCancel").addEventListener("click",()=>gov.classList.add("hidden"));
+$("#ghOff").addEventListener("click",()=>{ window.__gh.off(); $("#ghMsg").textContent="ปิดการสำรองแล้ว (ข้อมูลยังอยู่ในเครื่องนี้)"; });
+$("#ghSave").addEventListener("click",async()=>{
+  const cfgG={user:$("#ghUser").value.trim(),repo:$("#ghRepo").value.trim(),token:$("#ghTok").value.trim(),name:$("#ghName").value.trim().replace(/[\\/]+/g,"-")};
+  if(!cfgG.user||!cfgG.repo||!cfgG.token||!cfgG.name){ $("#ghMsg").textContent="กรอกชื่อของฉันและรหัสให้ครบ"; return; }
+  $("#ghMsg").textContent="กำลังทดสอบ…";
+  try{
+    const how=await window.__gh.set(cfgG);
+    $("#ghMsg").textContent = how==="pulled" ? "เชื่อมต่อสำเร็จ ดึงข้อมูลสำรองเดิมมาแล้ว" : "เชื่อมต่อสำเร็จ สำรองข้อมูลแล้ว";
+    setTimeout(()=>gov.classList.add("hidden"),900);
+  }catch(e){ $("#ghMsg").textContent="เชื่อมต่อไม่สำเร็จ ("+(e&&e.message||e)+") ตรวจรหัสที่ได้รับว่าถูกต้องและยังใช้ได้"; }
+});
+
+/* ---------- start ---------- */
+setStatus("กำลังเชื่อมต่อการบันทึก…");
+(async()=>{
+  try{ db=await claude.use("db"); }catch(e){}
+  if(!db){ setStatus("ต้องล็อกอินก่อนจึงจะเห็นรายชื่อและบันทึกได้"); return; }
+  listsCol=db.collection("lists");
+  const timer=setTimeout(()=>setStatus("โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้านี้"),10000);
+  listsCol.onSnapshot(snap=>{
+    clearTimeout(timer);
+    const docs=snap.docs||(Array.isArray(snap)?snap:[]);
+    const next={};
+    docs.forEach(d=>{ const data=dataOf(d); if(data) next[d.id]=parseList(data); });
+    const prev=lists; lists=next;
+    const id=curId&&lists[curId]?curId:wantedId();
+    if(!id){ renderSelect(); setStatus("ยังไม่มีรายชื่อ กด \"+ โหลดรายชื่อชุดใหม่\" เพื่อเริ่ม"); return; }
+    const changedRoster=prev[id]&&JSON.stringify(prev[id].rows)!==JSON.stringify(lists[id].rows);
+    if(id!==curId||changedRoster){ curId=null; switchTo(id); } else switchTo(id);
+    setStatus("บันทึกอัตโนมัติในเครื่องนี้ · กดปุ่ม ☁ สำรองข้อมูล เพื่อไม่ให้ข้อมูลหาย");
+  },()=>{ clearTimeout(timer); setStatus("เชื่อมต่อการบันทึกไม่สำเร็จ ลองรีเฟรชหน้านี้"); });
+})();
+</script>
+</body>
+</html>
