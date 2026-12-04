@@ -210,7 +210,7 @@
   <div class="bar">
     <input type="search" id="q" placeholder="ค้นหาชื่อ / ชื่อเล่น">
   </div>
-  <details class="flt" id="flt"><summary id="fltSum">ตัวกรอง</summary>
+  <details class="flt" id="flt" open><summary id="fltSum">ตัวกรอง</summary>
     <div class="fgrid" id="fltBody"></div>
     <button class="btn" id="fltClr">ล้างตัวกรองทั้งหมด</button>
   </details>
@@ -769,8 +769,8 @@ function ensureDims(){
   const src=cur.img, im=new Image();
   im.onload=()=>{
     imgDims={src,w:im.naturalWidth,h:im.naturalHeight};
-    if(cur&&cur.img===src&&cur.gV!=="m"&&cur.gV!=="a3"){
-      const g=autoAlign(im,cur.rows.length);
+    if(cur&&cur.img===src&&cur.gV!=="m"&&cur.gV!=="a4"){
+      const g=autoAlign(im,cur.rows.length,cur.headers);
       if(g){ Object.assign(cur,g); if(listsCol&&curId) listsCol.doc(curId).update(g).catch(()=>{}); }
     }
     if(cur&&cur.img===src&&cur.gTop!=null&&cur.gBot!=null) buildTable();
@@ -784,12 +784,12 @@ function stripStyleRaw(d,y0,hh,Lo){
   d.style.backgroundSize=(100/cw).toFixed(3)+"% auto";
   d.style.backgroundPosition=(cw>=0.999?0:(L/(1-cw)*100)).toFixed(3)+"% "+(y0/(1-hh)*100).toFixed(3)+"%";
 }
-function stripStyle(d,i,N,Lo){ const rf=(cur.gBot-cur.gTop)/N; stripStyleRaw(d,cur.gTop+rf*i,rf,Lo); }
+function stripStyle(d,i,N,Lo){ if(cur.gY&&cur.gY[i]){ const y=cur.gY[i]; stripStyleRaw(d,y[0],y[1]-y[0],Lo); return; } const rf=(cur.gBot-cur.gTop)/N; stripStyleRaw(d,cur.gTop+rf*i,rf,Lo); }
 
 /* automatic alignment: find the table's ruling lines in the picture */
-function autoAlign(img,N){
+function autoAlign(img,N,headers){
   try{
-    const lines=detectLines(img); if(lines.length<N+1) return null;
+    const lines=detectLines(img); if(lines.length<N) return null;
     const diffs=[]; for(let i=0;i<lines.length-1;i++) diffs.push(lines[i+1]-lines[i]);
     const sorted=diffs.slice().sort((a,b)=>a-b), med=sorted[Math.floor(sorted.length/2)];
     let best=[0,0], st=-1;
@@ -799,24 +799,52 @@ function autoAlign(img,N){
       if(!ok&&st>=0){ if(i-st>best[1]-best[0]) best=[st,i]; st=-1; }
     }
     const run=lines.slice(best[0],best[1]+1);        // consecutive equal-height rules
-    if(run.length<N+1) return null;
-    const hasHead=run.length>=N+2;
-    const top=hasHead?run[1]:run[0], bot=hasHead?run[1+N]:run[N], hd=hasHead?run[0]:null;
-    // vertical rules inside the people rows
+    if(run.length<3) return null;
+    const hasHead=!!(headers&&headers.length>3);
     const w=img.naturalWidth,h=img.naturalHeight,c=document.createElement("canvas"); c.width=w; c.height=h;
     const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0);
-    const ya=Math.floor(top*h)+3, yb=Math.floor(bot*h)-3, data=g.getImageData(0,0,w,h).data, xs=[];
+    const data=g.getImageData(0,0,w,h).data;
+    const lum=(x,y)=>{ const k=(y*w+x)*4; return 0.299*data[k]+0.587*data[k+1]+0.114*data[k+2]; };
+    // vertical rules inside the run
+    const ya=Math.floor(run[0]*h)+3, yb=Math.floor(run[run.length-1]*h)-3, xs=[];
     for(let x=0;x<w;x++){
       let dark=0,n=0;
-      for(let y=ya;y<yb;y+=2){ const k=(y*w+x)*4; const l=0.299*data[k]+0.587*data[k+1]+0.114*data[k+2]; if(l<170) dark++; n++; }
+      for(let y=ya;y<yb;y+=2){ if(lum(x,y)<170) dark++; n++; }
       if(n&&dark/n>0.9) xs.push(x);
     }
     const vs=[]; let a=null,b=null;
     xs.forEach(x=>{ if(a===null){a=x;b=x;} else if(x-b<=2){b=x;} else { vs.push((a+b)/2/w); a=x;b=x; } });
     if(a!==null) vs.push((a+b)/2/w);
-    let L=0,R=1; if(vs.length>=8){ L=vs[vs.length-7]; R=vs[vs.length-4]; } else if(vs.length>=6){ L=vs[0]; R=vs[vs.length-4]; } else if(vs.length>=2){ L=vs[0]; R=vs[vs.length-1]; }
-    let M=null; if(vs.length>=7) M=vs[vs.length-6];
-    return {gTop:top,gBot:bot,gHd:hd,gL:L,gR:R,gM:M,gV:"a3"};
+    let L=0,R=1,M=null;
+    const ni=headers?nameIndex(headers):-1;
+    if(hasHead&&ni>=1&&vs.length>=ni+4&&headers.length-ni-2>=0){          // anchor left side from the left, right side from the right
+      const cnt=headers.length-ni-2, l=vs[ni], r=vs[vs.length-1-cnt];
+      if(r>l+0.05){ L=l; R=r; M=vs[ni+1]<R?vs[ni+1]:null; }
+    }
+    if(L===0&&R===1){
+      if(vs.length>=8){ L=vs[vs.length-7]; R=vs[vs.length-4]; } else if(vs.length>=6){ L=vs[0]; R=vs[vs.length-4]; } else if(vs.length>=2){ L=vs[0]; R=vs[vs.length-1]; }
+      if(vs.length>=7) M=vs[vs.length-6];
+    }
+    // physical rows on a regular grid (also past rules the picture lost in blank rows); keep rows that hold a name
+    const pitch=(run[run.length-1]-run[0])/(run.length-1), endY=Math.min(1,lines[lines.length-1]+0.001), grid=[];
+    for(let k=0;run[0]+k*pitch<=endY+1e-6;k++) grid.push(run[0]+k*pitch);
+    const x0=Math.floor(L*w)+4, x1=Math.floor(R*w)-4, occ=[];
+    for(let k=0;k<grid.length-1;k++){
+      const y0=Math.floor(grid[k]*h)+3, y1=Math.floor(grid[k+1]*h)-3; let ink=0;
+      for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x+=2) if(lum(x,y)<140) ink++;
+      if(ink>=12) occ.push(k);
+    }
+    const need=N+(hasHead?1:0);
+    if(occ.length>=need && (!hasHead||occ[0]===0)){
+      const hdK=hasHead?occ[0]:null, body=occ.slice(hasHead?1:0,need);
+      const gY=body.map(k=>[grid[k],grid[k+1]]);
+      const plain=body.every((k,i)=>k===body[0]+i);   // no blank rows → keep the simple even layout
+      return {gTop:grid[body[0]],gBot:grid[body[N-1]+1],gHd:hdK!=null?grid[hdK]:null,gL:L,gR:R,gM:M,gY:plain?null:JSON.stringify(gY),gV:"a4"};
+    }
+    // could not match people to rows: old behaviour (rows evenly spaced)
+    if(run.length<N+1) return null;
+    const hh=run.length>=N+2;
+    return {gTop:hh?run[1]:run[0],gBot:hh?run[1+N]:run[N],gHd:hh?run[0]:null,gL:L,gR:R,gM:M,gY:null,gV:"a4"};
   }catch(e){ return null; }
 }
 function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
@@ -838,7 +866,7 @@ $("#stripBtn").addEventListener("click",()=>{
 });
 $("#stripAuto").addEventListener("click",async()=>{
   if(!cur||!cur.img) return;
-  const im=await loadImg(cur.img), g=im&&autoAlign(im,cur.rows.length);
+  const im=await loadImg(cur.img), g=im&&autoAlign(im,cur.rows.length,cur.headers);
   if(!g){ $("#stripSt").textContent="หาเส้นตารางในรูปไม่เจอ ลองกด \"จัดแนวเอง\""; return; }
   $("#stripSt").textContent="";
   Object.assign(cur,g);
@@ -848,7 +876,7 @@ $("#stripAuto").addEventListener("click",async()=>{
 function calClose(){ $("#calOv").classList.add("hidden"); csStep=0; }
 $("#calCancel").addEventListener("click",calClose);
 function calSave(L,R){
-  const upd={gTop:calV[0],gBot:calV[1],gHd:null,gM:null,gL:L,gR:R,gV:"m"};
+  const upd={gTop:calV[0],gBot:calV[1],gHd:null,gM:null,gL:L,gR:R,gY:null,gV:"m"};
   Object.assign(cur,upd);
   if(listsCol&&curId) listsCol.doc(curId).update(upd).catch(()=>setStatus("บันทึกการจัดแนวไม่สำเร็จ"));
   calClose(); buildTable();
@@ -868,7 +896,7 @@ $("#calWrap").addEventListener("click",e=>{
 });
 $("#stripOff").addEventListener("click",()=>{
   if(!confirm("กลับเป็นตัวอักษร (รูปเดิมยังอยู่)?")) return;
-  const upd={gTop:null,gBot:null,gHd:null,gL:0,gR:1,gV:"m"}; Object.assign(cur,upd);
+  const upd={gTop:null,gBot:null,gHd:null,gL:0,gR:1,gY:null,gV:"m"}; Object.assign(cur,upd);
   if(listsCol&&curId) listsCol.doc(curId).update(upd).catch(()=>{});
   buildTable();
 });
@@ -999,7 +1027,7 @@ $("#delBtn").addEventListener("click",async()=>{
 function parseList(d){
   let headers=[],rows=[];
   try{ headers=JSON.parse(d.headers||"[]"); rows=JSON.parse(d.rows||"[]"); }catch(e){}
-  const o={name:String(d.name||"ไม่มีชื่อ"),headers,rows,createdAt:String(d.createdAt||""),img:String(d.img||""),gV:String(d.gV||""),gM:(d.gM===undefined||d.gM===null||d.gM==='')?null:Number(d.gM),gHd:(d.gHd===undefined||d.gHd===null||d.gHd==='')?null:Number(d.gHd),gL:(d.gL===undefined||d.gL===null||d.gL==="")?0:Number(d.gL),gR:(d.gR===undefined||d.gR===null||d.gR==="")?1:Number(d.gR),gTop:(d.gTop===undefined||d.gTop===""||d.gTop===null)?null:Number(d.gTop),gBot:(d.gBot===undefined||d.gBot===""||d.gBot===null)?null:Number(d.gBot)};
+  const o={name:String(d.name||"ไม่มีชื่อ"),headers,rows,createdAt:String(d.createdAt||""),img:String(d.img||""),gV:String(d.gV||""),gY:(()=>{ try{ const a=typeof d.gY==="string"?JSON.parse(d.gY):d.gY; return Array.isArray(a)&&a.length?a:null; }catch(_){ return null; } })(),gM:(d.gM===undefined||d.gM===null||d.gM==='')?null:Number(d.gM),gHd:(d.gHd===undefined||d.gHd===null||d.gHd==='')?null:Number(d.gHd),gL:(d.gL===undefined||d.gL===null||d.gL==="")?0:Number(d.gL),gR:(d.gR===undefined||d.gR===null||d.gR==="")?1:Number(d.gR),gTop:(d.gTop===undefined||d.gTop===""||d.gTop===null)?null:Number(d.gTop),gBot:(d.gBot===undefined||d.gBot===""||d.gBot===null)?null:Number(d.gBot)};
   for(const k of Object.keys(cfgDefault)) o[k]=typeof d[k]==="string"?d[k]:cfgDefault[k];
   return o;
 }
@@ -1171,7 +1199,7 @@ $("#createBtn").addEventListener("click",async()=>{
   const id="l"+Date.now().toString(36);
   $("#createBtn").disabled=true;
   let geo={};
-  if(pendingImg){ const im=await loadImg(pendingImg), g=im&&autoAlign(im,pending.rows.length); if(g) geo=g; }
+  if(pendingImg){ const im=await loadImg(pendingImg), g=im&&autoAlign(im,pending.rows.length,pending.headers); if(g) geo=g; }
   listsCol.doc(id).set({name,headers:JSON.stringify(pending.headers),rows:JSON.stringify(pending.rows),
     img:pendingImg||"",...geo,...cfgDefault,createdAt:new Date().toISOString()})
   .then(()=>{ closeOv(); location.hash="list-"+id; })
