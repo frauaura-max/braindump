@@ -89,6 +89,11 @@
   .strip.sm{display:none}
   td.stripc,th.stripc{min-width:560px;width:620px;padding:3px 6px}
   .strip{width:100%;aspect-ratio:var(--ar);background-repeat:no-repeat;background-color:#fff;border:1px solid var(--line);border-radius:4px}
+  #blkOv{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;flex-direction:column;padding:10px}
+  #blkOv .box{background:var(--card);border-radius:14px;padding:10px;display:flex;flex-direction:column;min-height:0;flex:1}
+  #blkOv .brow{display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+  #blkOv .brow .strip{width:min(520px,70vw);flex:none}
+  #blkOv .brow.off{opacity:.45}
   #calOv{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;flex-direction:column;padding:10px}
   #calOv .box{background:var(--card);border-radius:14px;padding:10px;display:flex;flex-direction:column;min-height:0;flex:1}
   #calMsg{font-weight:600;margin:4px 0 8px}
@@ -188,7 +193,7 @@
   <div class="sub">ช่องสีเหลืองคือช่องที่กรอก/ติ๊กได้ ระบบบันทึกให้อัตโนมัติ · แตะที่ชื่อหรือข้อมูลเดิมเพื่อแก้ไขได้</div>
   <details class="imgp hidden" id="imgPanel" open><summary id="imgSum">รูปต้นฉบับ (ไว้เทียบชื่อ)</summary>
     <div id="imgBoxP"><div class="imgwrap" id="imgWrap"><img id="origImg" alt="รูปรายชื่อต้นฉบับ"></div></div>
-    <div id="stripBar" class="hidden" style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="stripAuto">ใส่รูปเข้าแถวตาราง (อัตโนมัติ)</button><button class="btn" id="stripBtn">จัดแนวเอง</button><button class="btn hidden" id="stripOff">กลับเป็นตัวอักษร</button><span class="sub" id="stripSt"></span></div>
+    <div id="stripBar" class="hidden" style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="stripAuto">ใส่รูปเข้าแถวตาราง (อัตโนมัติ)</button><button class="btn" id="stripBtn">จัดแนวเอง</button><button class="btn" id="blankBtn">ระบุแถวว่างในรูป</button><button class="btn hidden" id="stripOff">กลับเป็นตัวอักษร</button><span class="sub" id="stripSt"></span></div>
     <div id="imgAttach" class="hidden" style="margin-top:6px"><input type="file" id="attachImg" accept="image/*"> <span class="sub">แนบรูปต้นฉบับให้ชุดนี้</span></div>
   </details>
   <div class="stats">
@@ -251,6 +256,12 @@
   <div id="calMsg"></div>
   <div id="calScroll"><div id="calWrap"><img id="calImg" alt=""></div></div>
   <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="calFull">ใช้เต็มความกว้าง (ข้ามขั้น ③④)</button><button class="btn" id="calCancel">ยกเลิก</button></div>
+</div></div>
+
+<div id="blkOv" class="hidden"><div class="box">
+  <div id="blkMsg" style="font-weight:600;margin-bottom:6px">ติ๊กแถวที่ว่าง (ไม่มีชื่อ) ในรูป ระบบจะข้ามแถวนั้น แล้วจับคู่ชื่อกับข้อมูลให้ตรงกัน</div>
+  <div id="blkList" style="overflow:auto;flex:1;min-height:0"></div>
+  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="blkSave" style="background:var(--accent,#b0522a);color:#fff">บันทึก</button><button class="btn" id="blkCancel">ยกเลิก</button><span class="sub" id="blkSt"></span></div>
 </div></div>
 
 <div id="ov" class="hidden">
@@ -771,7 +782,7 @@ function ensureDims(){
     imgDims={src,w:im.naturalWidth,h:im.naturalHeight};
     if(cur&&cur.img===src&&cur.gV!=="m"&&cur.gV!=="a4"){
       const g=autoAlign(im,cur.rows.length,cur.headers);
-      if(g){ Object.assign(cur,g); if(listsCol&&curId) listsCol.doc(curId).update(g).catch(()=>{}); }
+      if(g){ Object.assign(cur,g); fixGY(); if(listsCol&&curId) listsCol.doc(curId).update(g).catch(()=>{}); }
     }
     if(cur&&cur.img===src&&cur.gTop!=null&&cur.gBot!=null) buildTable();
   };
@@ -847,6 +858,47 @@ function autoAlign(img,N,headers){
     return {gTop:hh?run[1]:run[0],gBot:hh?run[1+N]:run[N],gHd:hh?run[0]:null,gL:L,gR:R,gM:M,gY:null,gV:"a4"};
   }catch(e){ return null; }
 }
+function fixGY(){ if(cur&&typeof cur.gY==="string"){ try{ cur.gY=JSON.parse(cur.gY); }catch(_){ cur.gY=null; } } }
+/* mark blank rows in the picture by hand */
+let blkRows=[];
+$("#blankBtn").addEventListener("click",async()=>{
+  if(!cur||!cur.img) return;
+  const st=$("#stripSt");
+  if(cur.gTop==null||cur.gBot==null||cur.gBot<=cur.gTop){ st.textContent="กดจัดแนวอัตโนมัติ หรือจัดแนวเอง ก่อน แล้วค่อยระบุแถวว่าง"; return; }
+  const im=await loadImg(cur.img); if(!im) return;
+  const N=cur.rows.length, y0=cur.gTop;
+  const p=(cur.gY&&cur.gY[0])?(cur.gY[0][1]-cur.gY[0][0]):(cur.gBot-cur.gTop)/N;
+  if(!(p>0.004)) return;
+  const w=im.naturalWidth,h=im.naturalHeight,c=document.createElement("canvas"); c.width=w; c.height=h;
+  const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(im,0,0); const data=g.getImageData(0,0,w,h).data;
+  const lum=(x,y)=>{ const k=(y*w+x)*4; return 0.299*data[k]+0.587*data[k+1]+0.114*data[k+2]; };
+  const L=cur.gL||0, R=cur.gR==null?1:cur.gR, x0=Math.floor(L*w)+4, x1=Math.floor(R*w)-4;
+  const K=Math.max(1,Math.min(80,Math.floor((1-y0)/p+1e-6)));
+  blkRows=[]; const list=$("#blkList"); list.textContent="";
+  for(let k=0;k<K;k++){
+    const a=y0+k*p, b=a+p; if(b>1) break;
+    const ya=Math.floor(a*h)+3, yb=Math.floor(b*h)-3; let ink=0;
+    for(let y=ya;y<yb;y++) for(let x=x0;x<x1;x+=2) if(lum(x,y)<140) ink++;
+    const row=mk("div",{className:"brow"}), cb=mk("input",{type:"checkbox"}); cb.checked=ink<12;
+    const lab=mk("label",{textContent:"ว่าง"}); lab.prepend(cb);
+    const sd=mk("div",{className:"strip sd"}); stripStyleRaw(sd,a,b-a);
+    row.append(mk("span",{textContent:String(k+1),style:"width:22px;text-align:right;color:var(--muted)"}),sd,lab);
+    cb.addEventListener("change",()=>row.classList.toggle("off",cb.checked)); row.classList.toggle("off",cb.checked);
+    list.append(row); blkRows.push({a,b,cb});
+  }
+  $("#blkSt").textContent="";
+  $("#blkOv").classList.remove("hidden");
+});
+$("#blkCancel").addEventListener("click",()=>$("#blkOv").classList.add("hidden"));
+$("#blkSave").addEventListener("click",()=>{
+  const N=cur.rows.length, use=blkRows.filter(r=>!r.cb.checked);
+  if(use.length<N){ $("#blkSt").textContent="มีแถวที่ไม่ว่างแค่ "+use.length+" แถว แต่ต้องมี "+N+" คน (ติ๊กว่างเกินไป)"; return; }
+  const body=use.slice(0,N), gY=body.map(r=>[r.a,r.b]);
+  const upd={gTop:body[0].a,gBot:body[N-1].b,gV:"m",gY:JSON.stringify(gY)};
+  Object.assign(cur,upd,{gY});
+  if(listsCol&&curId) listsCol.doc(curId).update(upd).catch(()=>setStatus("บันทึกการจัดแนวไม่สำเร็จ"));
+  $("#blkOv").classList.add("hidden"); buildTable();
+});
 function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
 
 let csStep=0, calV=[];
@@ -869,7 +921,7 @@ $("#stripAuto").addEventListener("click",async()=>{
   const im=await loadImg(cur.img), g=im&&autoAlign(im,cur.rows.length,cur.headers);
   if(!g){ $("#stripSt").textContent="หาเส้นตารางในรูปไม่เจอ ลองกด \"จัดแนวเอง\""; return; }
   $("#stripSt").textContent="";
-  Object.assign(cur,g);
+  Object.assign(cur,g); fixGY();
   if(listsCol&&curId) listsCol.doc(curId).update(g).catch(()=>setStatus("บันทึกการจัดแนวไม่สำเร็จ"));
   buildTable();
 });
